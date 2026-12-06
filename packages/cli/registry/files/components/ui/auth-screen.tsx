@@ -1,4 +1,4 @@
-import { forwardRef, type ReactNode } from "react";
+import { type ComponentRef, forwardRef, type ReactNode } from "react";
 import {
   KeyboardAvoidingView,
   Platform,
@@ -41,7 +41,7 @@ const useStyles = createStyles((t) => ({
   footer: { marginTop: t.spacing.lg, alignItems: "center" },
 }));
 
-export const AuthScreen = forwardRef<View, AuthScreenProps>(function AuthScreen(
+export const AuthScreen = forwardRef<ComponentRef<typeof View>, AuthScreenProps>(function AuthScreen(
   { children, title, subtitle, header, footer, ...rest },
   ref,
 ) {

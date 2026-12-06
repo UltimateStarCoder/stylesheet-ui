@@ -1,4 +1,4 @@
-import { StyleSheet } from "react-native";
+import { StyleSheet, type ImageStyle, type TextStyle, type ViewStyle } from "react-native";
 import { useTheme } from "../theme/use-theme";
 import type { Scheme } from "../theme/theme-provider";
 import type { Theme } from "../theme/tokens";
@@ -10,7 +10,7 @@ import type { Theme } from "../theme/tokens";
 // Why this shape: the builder closure must run at module scope so it doesn't
 // re-allocate every render. The returned hook reads the active theme via
 // useTheme() and returns the cached StyleSheet for that scheme.
-export function createStyles<T extends StyleSheet.NamedStyles<T>>(
+export function createStyles<T extends Record<string, ViewStyle | TextStyle | ImageStyle>>(
   build: (theme: Theme) => T,
 ): () => T {
   const cache = new Map<Scheme, T>();

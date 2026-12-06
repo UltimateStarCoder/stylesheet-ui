@@ -9,6 +9,9 @@ hero:
       link: /getting-started/
       icon: right-arrow
       variant: primary
+    - text: Build a settings screen
+      link: /recipes/settings-screen/
+      variant: secondary
     - text: GitHub
       link: https://github.com/UltimateStarCoder/stylesheet-ui
       icon: external
@@ -22,11 +25,6 @@ npx stylesheet-ui init
 npx stylesheet-ui add button
 ```
 
-```tsx
-import { ThemeProvider } from "@/theme";
-import { Button } from "@/components/ui/button";
+The CLI copies typed React Native components into your project. Use the [getting started guide](/getting-started/) to wire up the provider and render your first component.
 
-<ThemeProvider>
-  <Button onPress={() => {}}>Click me</Button>
-</ThemeProvider>
-```
+Use [the Markdown index](/llms.txt) to read component docs in coding agents and editors.

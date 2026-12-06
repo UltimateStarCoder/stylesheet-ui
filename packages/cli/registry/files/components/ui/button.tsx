@@ -1,4 +1,4 @@
-import { forwardRef, type ReactNode } from "react";
+import { type ComponentRef, forwardRef, type ReactNode } from "react";
 import {
   ActivityIndicator,
   Pressable,
@@ -69,7 +69,7 @@ const useStyles = createStyles((t) => ({
   destructiveLabel: { color: t.colors.destructiveForeground },
 }));
 
-export const Button = forwardRef<View, ButtonProps>(function Button(
+export const Button = forwardRef<ComponentRef<typeof View>, ButtonProps>(function Button(
   {
     children,
     variant = "primary",

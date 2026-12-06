@@ -1,4 +1,5 @@
 import {
+  type ComponentRef,
   createContext,
   forwardRef,
   useContext,
@@ -74,7 +75,7 @@ export type TabsProps = Omit<ViewProps, "children"> & {
   style?: StyleProp<ViewStyle>;
 };
 
-export const Tabs = forwardRef<View, TabsProps>(function Tabs(
+export const Tabs = forwardRef<ComponentRef<typeof View>, TabsProps>(function Tabs(
   { children, value, defaultValue, onValueChange, style, ...rest },
   ref,
 ) {

@@ -8,8 +8,7 @@ import { unifiedDiff } from "./diff";
 export type CopyOptions = {
   skipIfExists?: boolean;
   /**
-   * `--yes`: skip prompts but only overwrite files matching the registry's
-   * pristine content. Locally-modified files are preserved.
+   * `--yes`: skip prompts and keep files that differ from the proposed source.
    */
   yes?: boolean;
   /** `--force`: overwrite unconditionally, including locally-modified files. */
@@ -26,7 +25,7 @@ export type CopyOptions = {
   diff?: boolean;
 };
 
-// `preserved` / `would-preserve`: target exists with local edits and the user
+// `preserved` / `would-preserve`: target differs from the proposed source and the user
 // has not passed --force, so the existing file stays put.
 export type CopyResult =
   | "added"
@@ -44,7 +43,7 @@ export type CopyResult =
 // Overwrite policy, in order of precedence:
 //   skipIfExists    never overwrites; used for transitive deps already on disk
 //   --force         overwrites unconditionally
-//   --yes           overwrites pristine files; preserves locally-edited files
+//   --yes           preserves files that differ from the proposed source
 //   (no flags)      prompts interactively
 export async function copyFileSafely(
   from: string,
@@ -92,9 +91,9 @@ export async function copyFileSafely(
         return "would-overwrite";
       }
       if (options.yes) {
-        const modified = await hasLocalEdits(to, await readProposed());
-        if (modified) {
-          if (!options.silent) logger.dim(`would preserve (locally modified): ${to}`);
+        const differs = await differsFromProposed(to, await readProposed());
+        if (differs) {
+          if (!options.silent) logger.dim(`would preserve (differs from registry): ${to}`);
           return "would-preserve";
         }
         if (!options.silent) logger.dim(`would overwrite: ${to}`);
@@ -116,14 +115,12 @@ export async function copyFileSafely(
     }
 
     if (!options.force) {
-      // Both --yes and the interactive path branch on whether the file is
-      // pristine vs. locally modified, so compute the proposed content once.
       const proposed = await readProposed();
-      const modified = await hasLocalEdits(to, proposed);
+      const differs = await differsFromProposed(to, proposed);
 
       if (options.yes) {
-        if (modified) {
-          if (!options.silent) logger.warn(`preserved (locally modified): ${to} — re-run with --force to overwrite`);
+        if (differs) {
+          if (!options.silent) logger.warn(`preserved (differs from registry): ${to}. Use --diff to review the changes.`);
           return "preserved";
         }
         await fs.writeFile(to, proposed, "utf8");
@@ -131,8 +128,8 @@ export async function copyFileSafely(
         return "overwritten";
       }
 
-      const message = modified
-        ? `${to} exists with local edits. Overwrite?`
+      const message = differs
+        ? `${to} differs from the registry. Overwrite?`
         : `${to} already exists. Overwrite?`;
       const { confirm } = await prompts({
         type: "confirm",
@@ -142,10 +139,10 @@ export async function copyFileSafely(
       });
       if (!confirm) {
         if (!options.silent) {
-          if (modified) logger.skipped(to + " (preserved local edits)");
+          if (differs) logger.skipped(to + " (kept existing file)");
           else logger.skipped(to);
         }
-        return modified ? "preserved" : "skipped";
+        return differs ? "preserved" : "skipped";
       }
       await fs.writeFile(to, proposed, "utf8");
       if (!options.silent) logger.added(to + " (overwritten)");
@@ -162,10 +159,8 @@ export async function copyFileSafely(
   return "added";
 }
 
-// Detects drift between the on-disk file and what the registry would write.
-// Any difference — user edits or version drift from an older registry — counts
-// as a local edit, so `--yes` defaults to preserving the file.
-async function hasLocalEdits(target: string, proposed: string): Promise<boolean> {
+// User edits and older copies can both differ from the bundled source.
+async function differsFromProposed(target: string, proposed: string): Promise<boolean> {
   const current = await fs.readFile(target, "utf8");
   return current !== proposed;
 }

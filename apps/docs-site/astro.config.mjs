@@ -3,7 +3,7 @@ import starlight from "@astrojs/starlight";
 import { defineConfig } from "astro/config";
 
 export default defineConfig({
-  site: "https://stylesheet-ui.dev",
+  site: "https://www.stylesheet-ui.dev",
   integrations: [
     starlight({
       title: "stylesheet-ui",
@@ -23,6 +23,7 @@ export default defineConfig({
       // override its position within its group.
       sidebar: [
         { label: "Getting started", slug: "getting-started" },
+        { label: "Settings screen", slug: "recipes/settings-screen" },
         { label: "Theme", slug: "theme" },
         { label: "Hooks", slug: "hooks" },
         { label: "Layout", items: [{ autogenerate: { directory: "components/layout" } }] },

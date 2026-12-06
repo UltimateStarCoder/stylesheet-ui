@@ -1,5 +1,8 @@
 export type RegistryType = "theme" | "util" | "component";
 
+export const THEME_PRESETS = ["mono", "blue", "green", "violet", "rose"] as const;
+export type ThemePreset = (typeof THEME_PRESETS)[number];
+
 export type RegistryFile = {
   from: string;
   to: string;
@@ -24,6 +27,7 @@ export type StylesheetUiConfig = {
   // CLI version that wrote this config. Used to warn on drift when an older
   // config encounters a newer CLI.
   version?: string;
+  preset?: ThemePreset;
   aliases: {
     components: string;
     theme: string;

@@ -1,4 +1,4 @@
-import { forwardRef } from "react";
+import { type ComponentRef, forwardRef } from "react";
 import {
   Pressable,
   Text,
@@ -52,7 +52,7 @@ const useStyles = createStyles((t) => ({
   },
 }));
 
-export const AlertDialog = forwardRef<View, AlertDialogProps>(function AlertDialog(
+export const AlertDialog = forwardRef<ComponentRef<typeof View>, AlertDialogProps>(function AlertDialog(
   {
     visible,
     onCancel,

@@ -5,6 +5,7 @@ import pc from "picocolors";
 import type { RegistryType, StylesheetUiConfig } from "../registry/schema";
 import { TYPE_TO_PATH_KEY } from "../registry/schema";
 import { logger } from "./logger";
+import { detectLegacyPreset, parsePreset } from "../registry";
 
 const CONFIG_FILE = "stylesheet-ui.json";
 
@@ -15,6 +16,7 @@ export const CLI_VERSION = pkg.version;
 
 export const DEFAULT_CONFIG: StylesheetUiConfig = {
   version: CLI_VERSION,
+  preset: "mono",
   aliases: {
     components: "@/components/ui",
     theme: "@/theme",
@@ -39,6 +41,9 @@ export async function readConfig(cwd: string = process.cwd()): Promise<Styleshee
     );
   }
   const config = (await fs.readJson(configPath)) as StylesheetUiConfig;
+  config.preset = config.preset === undefined
+    ? await detectLegacyPreset(destinationRoot(config, "theme", cwd))
+    : parsePreset(config.preset);
   warnIfStale(config);
   return config;
 }

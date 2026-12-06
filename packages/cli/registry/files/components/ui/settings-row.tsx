@@ -1,4 +1,4 @@
-import { forwardRef, type ReactNode } from "react";
+import { type ComponentRef, forwardRef, type ReactNode } from "react";
 import {
   Pressable,
   Text,
@@ -55,7 +55,7 @@ const useStyles = createStyles((t) => ({
   },
 }));
 
-export const SettingsRow = forwardRef<View, SettingsRowProps>(function SettingsRow(
+export const SettingsRow = forwardRef<ComponentRef<typeof View>, SettingsRowProps>(function SettingsRow(
   { title, description, icon, right, onPress, disabled, destructive, style, ...rest },
   ref,
 ) {

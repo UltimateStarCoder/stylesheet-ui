@@ -1,4 +1,4 @@
-import { forwardRef, useState } from "react";
+import { forwardRef, useState, type ComponentRef } from "react";
 import {
   Image,
   Text,
@@ -51,14 +51,15 @@ const useStyles = createStyles((t) => ({
     justifyContent: "center",
     overflow: "hidden",
   },
-  image: { width: "100%", height: "100%" },
+  image: { position: "absolute", width: "100%", height: "100%" },
+  hiddenImage: { opacity: 0 },
   initials: {
     color: t.colors.primary,
     fontWeight: "600" as const,
   },
 }));
 
-export const Avatar = forwardRef<View, AvatarProps>(function Avatar(
+export const Avatar = forwardRef<ComponentRef<typeof View>, AvatarProps>(function Avatar(
   { source, name, size = "md", shape = "circle", style, ...rest },
   ref,
 ) {
@@ -70,17 +71,21 @@ export const Avatar = forwardRef<View, AvatarProps>(function Avatar(
   const borderRadius = shape === "circle" ? px / 2 : px * 0.2;
   const fontSize = theme.typography.fontSize[SIZE_FONTSIZE_KEY[size]];
 
-  const showImage = !!source && !errored;
-
   return (
     <View
       ref={ref}
       style={[styles.base, { width: px, height: px, borderRadius }, style]}
       {...rest}
     >
-      {showImage ? (
-        <Image source={source} style={styles.image} onError={() => setErrored(true)} />
-      ) : (
+      {source != null && (
+        <Image
+          source={source}
+          style={[styles.image, errored && styles.hiddenImage]}
+          onError={() => setErrored(true)}
+          onLoad={() => setErrored(false)}
+        />
+      )}
+      {(source == null || errored) && (
         <Text style={[styles.initials, { fontSize }]}>{getInitials(name)}</Text>
       )}
     </View>

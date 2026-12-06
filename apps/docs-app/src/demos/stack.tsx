@@ -40,7 +40,7 @@ export default function StackDemo() {
       </View>
 
       <View style={styles.section}>
-        <Text style={styles.label}>HStack with gap="md"</Text>
+        <Text style={styles.label}>HStack with gap=&quot;md&quot;</Text>
         <HStack testID="stack-hstack" gap="md">
           <Badge>One</Badge>
           <Badge variant="success">Two</Badge>
@@ -49,7 +49,7 @@ export default function StackDemo() {
       </View>
 
       <View style={styles.section}>
-        <Text style={styles.label}>HStack with wrap + justify="between"</Text>
+        <Text style={styles.label}>HStack with wrap + justify=&quot;between&quot;</Text>
         <Stack testID="stack-wrap" direction="row" gap="sm" wrap justify="between">
           <Badge>Wrap</Badge>
           <Badge variant="success">Across</Badge>

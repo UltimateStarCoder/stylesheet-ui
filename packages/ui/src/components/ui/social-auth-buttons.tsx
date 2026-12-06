@@ -1,4 +1,4 @@
-import { forwardRef, type ReactNode } from "react";
+import { type ComponentRef, forwardRef, type ReactNode } from "react";
 import { Text, View, type StyleProp, type ViewProps, type ViewStyle } from "react-native";
 import { Button } from "./button";
 import { createStyles } from "../../utils/use-styles";
@@ -39,7 +39,7 @@ const useStyles = createStyles((t) => ({
   iconOnly: { gap: 0 },
 }));
 
-export const SocialAuthButtons = forwardRef<View, SocialAuthButtonsProps>(function SocialAuthButtons(
+export const SocialAuthButtons = forwardRef<ComponentRef<typeof View>, SocialAuthButtonsProps>(function SocialAuthButtons(
   { providers, onSelect, loadingKey, disabled = false, dividerLabel, layout = "list", style, ...rest },
   ref,
 ) {

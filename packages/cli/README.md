@@ -48,7 +48,7 @@ Skip the prompt with a flag:
 npx stylesheet-ui init -y --preset blue
 ```
 
-The preset is written into your project as `theme/colors.ts` — a plain file with `lightColors`, `darkColors`, and `palette` exports. Edit it freely; nothing upstream cares.
+The CLI saves your preset in `stylesheet-ui.json` and copies its colors to `theme/colors.ts`. You can edit that file. A forced theme update restores the saved preset.
 
 ## Add components
 
@@ -138,6 +138,7 @@ export default function SignInScreen() {
 ```json
 {
   "version": "0.0.8",
+  "preset": "mono",
   "aliases": {
     "components": "@/components/ui",
     "theme": "@/theme",
@@ -184,10 +185,13 @@ function ThemeToggle() {
 ```sh
 npx stylesheet-ui init                  # set up stylesheet-ui.json + foundation
 npx stylesheet-ui list                  # show every component (alias: ls)
+npx stylesheet-ui view select           # show files and requirements before installing
 npx stylesheet-ui add button            # add one or more components
 npx stylesheet-ui update                # refresh every installed component (alias: up)
 npx stylesheet-ui update button input   # refresh only the named components
 ```
+
+`list --json` returns the catalog. `view --json` returns the requested entries and their dependencies in install order, including each entry’s peer package ranges. Both work before `init` and leave your files untouched. The docs are available in Markdown for editors and coding agents. [Markdown documentation index](https://stylesheet-ui.dev/llms.txt)
 
 Flags on `init`:
 
@@ -199,12 +203,14 @@ Flags on `init`:
 Flags on `add` and `update`:
 
 ```sh
--y, --yes         # skip prompts; preserve files with local edits
+-y, --yes         # skip prompts and keep files that differ from the bundled source
 -f, --force       # overwrite even files with local edits
 -d, --dry-run     # preview what would change without writing
     --diff        # show a unified diff vs the registry version
 -v, --verbose     # print one line per file copied
 ```
+
+An older, untouched copy can still differ from the current registry. Use `update --diff` to review changes before merging them or replacing the file.
 
 ## Versioning
 

@@ -1,4 +1,4 @@
-import { forwardRef, type ReactNode } from "react";
+import { type ComponentRef, forwardRef, type ReactNode } from "react";
 import {
   Modal as RNModal,
   Pressable,
@@ -68,7 +68,7 @@ const useStyles = createStyles((t) => ({
   },
 }));
 
-export const Modal = forwardRef<View, ModalProps>(function Modal(
+export const Modal = forwardRef<ComponentRef<typeof View>, ModalProps>(function Modal(
   {
     visible,
     onClose,

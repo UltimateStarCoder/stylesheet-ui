@@ -1,6 +1,7 @@
 import fs from "fs-extra";
 import path from "node:path";
-import type { RegistryEntry } from "./schema";
+import { THEME_PRESETS, type RegistryEntry, type ThemePreset } from "./registry/schema";
+import { logger } from "./utils/logger";
 
 const REGISTRY_ROOT = path.resolve(__dirname, "..", "registry");
 const FILES_ROOT = path.join(REGISTRY_ROOT, "files");
@@ -9,9 +10,33 @@ export function getRegistryFilesRoot(): string {
   return FILES_ROOT;
 }
 
+export function parsePreset(value: string): ThemePreset {
+  const preset = THEME_PRESETS.find((name) => name === value);
+  if (!preset) {
+    throw new Error(`Unknown theme preset "${value}". Available: ${THEME_PRESETS.join(", ")}.`);
+  }
+  return preset;
+}
+
+function presetSource(preset: ThemePreset): string {
+  return `theme/presets/${preset}.ts`;
+}
+
+// Older configs recorded the chosen palette only in the installed colors file.
+export async function detectLegacyPreset(themeDir: string): Promise<ThemePreset | undefined> {
+  const colorsPath = path.join(themeDir, "colors.ts");
+  if (!(await fs.pathExists(colorsPath))) return "mono";
+  const colors = (await fs.readFile(colorsPath, "utf8")).replace(/\r\n/g, "\n");
+  for (const preset of THEME_PRESETS) {
+    const source = await fs.readFile(path.join(FILES_ROOT, presetSource(preset)), "utf8");
+    if (colors === source.replace(/\r\n/g, "\n")) return preset;
+  }
+  return undefined;
+}
+
 export async function loadRegistryEntry(name: string): Promise<RegistryEntry> {
   const manifestPath = path.join(REGISTRY_ROOT, `${name}.json`);
-  if (!(await fs.pathExists(manifestPath))) {
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(name) || !(await fs.pathExists(manifestPath))) {
     throw new Error(
       `Unknown registry entry: "${name}". Run \`stylesheet-ui list\` to see available names.`,
     );
@@ -42,9 +67,7 @@ export async function listAllEntries(): Promise<RegistryEntry[]> {
 
 // Topologically resolve a set of registry names + their transitive
 // dependencies. Returns the install order (deps first, requested entries last).
-export async function resolveInstallPlan(
-  requested: string[],
-): Promise<RegistryEntry[]> {
+export async function resolveRegistryEntries(requested: string[]): Promise<RegistryEntry[]> {
   const visited = new Map<string, RegistryEntry>();
   const order: RegistryEntry[] = [];
 
@@ -67,4 +90,22 @@ export async function resolveInstallPlan(
     await visit(name, []);
   }
   return order;
+}
+
+export async function resolveInstallPlan(
+  requested: string[],
+  preset: ThemePreset | undefined,
+): Promise<RegistryEntry[]> {
+  const entries = await resolveRegistryEntries(requested);
+  const theme = entries.find((entry) => entry.type === "theme");
+  if (!theme) return entries;
+
+  if (preset) {
+    const colors = theme.files.find((file) => file.to === "colors.ts");
+    if (colors) colors.from = presetSource(preset);
+  } else {
+    theme.files = theme.files.filter((file) => file.to !== "colors.ts");
+    logger.warn("Keeping the existing colors.ts. Run `stylesheet-ui init --preset <name>` to choose a preset for future updates.");
+  }
+  return entries;
 }

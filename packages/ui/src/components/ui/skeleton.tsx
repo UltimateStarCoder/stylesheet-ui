@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useRef } from "react";
+import { type ComponentRef, forwardRef, useEffect, useRef } from "react";
 import {
   Animated,
   Easing,
@@ -23,7 +23,7 @@ const useStyles = createStyles((t) => ({
 
 const PULSE_DURATION = 900;
 
-export const Skeleton = forwardRef<View, SkeletonProps>(function Skeleton(
+export const Skeleton = forwardRef<ComponentRef<typeof View>, SkeletonProps>(function Skeleton(
   { width = "100%", height = 16, radius, style, ...rest },
   ref,
 ) {

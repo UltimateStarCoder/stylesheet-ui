@@ -1,4 +1,4 @@
-import { forwardRef, useState, type ReactNode } from "react";
+import { type ComponentRef, forwardRef, useState, type ReactNode } from "react";
 import { Text, View, type ViewProps } from "react-native";
 import { Button } from "./button";
 import { Input } from "./input";
@@ -25,7 +25,7 @@ const useStyles = createStyles((t) => ({
   footer: { marginTop: t.spacing.xs, alignItems: "center" },
 }));
 
-export const NewPasswordForm = forwardRef<View, NewPasswordFormProps>(function NewPasswordForm(
+export const NewPasswordForm = forwardRef<ComponentRef<typeof View>, NewPasswordFormProps>(function NewPasswordForm(
   {
     onSubmit,
     loading = false,

@@ -1,4 +1,4 @@
-import { forwardRef } from "react";
+import { type ComponentRef, forwardRef } from "react";
 import {
   ActivityIndicator,
   View,
@@ -18,7 +18,7 @@ export type SpinnerProps = Omit<ActivityIndicatorProps, "size" | "color" | "styl
 
 const SIZE_PX: Record<SpinnerSize, number> = { sm: 16, md: 24, lg: 36 };
 
-export const Spinner = forwardRef<View, SpinnerProps>(function Spinner(
+export const Spinner = forwardRef<ComponentRef<typeof View>, SpinnerProps>(function Spinner(
   { size = "md", color, style, ...rest },
   ref,
 ) {

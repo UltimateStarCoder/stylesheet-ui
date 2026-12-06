@@ -1,0 +1,68 @@
+---
+title: Build a settings screen
+description: Combine a safe-area screen, settings rows, and theme controls in an Expo Router app.
+---
+
+Build a screen with a dark-mode switch and a button that restores the system appearance. This recipe uses the Stack layout, `ThemeProvider`, and the default import aliases from the [getting started guide](/getting-started/).
+
+## Add the components
+
+```sh
+npx expo install react-native-safe-area-context
+npx stylesheet-ui add screen section settings-row switch button --yes
+```
+
+## Create the route
+
+Add `settings.tsx` alongside your project's root `_layout.tsx`. `Screen` applies bottom safe-area padding in this example. The default Expo Router stack header covers the top edge.
+
+```tsx title="src/app/settings.tsx"
+import { Stack } from "expo-router";
+import { Button } from "@/components/ui/button";
+import { Screen } from "@/components/ui/screen";
+import { Section } from "@/components/ui/section";
+import { SettingsRow } from "@/components/ui/settings-row";
+import { Switch } from "@/components/ui/switch";
+import { useTheme, useThemeMode } from "@/theme";
+
+export default function SettingsScreen() {
+  const { isDark, override, setScheme } = useThemeMode();
+  const { colors } = useTheme();
+
+  return (
+    <Screen padding={16} edges={["bottom"]}>
+      <Stack.Screen
+        options={{
+          title: "Settings",
+          headerStyle: { backgroundColor: colors.background },
+          headerTintColor: colors.foreground,
+        }}
+      />
+      <Section title="Appearance">
+        <SettingsRow
+          title="Dark mode"
+          description="Choose how this app looks."
+          right={
+            <Switch
+              accessibilityLabel="Dark mode"
+              value={isDark}
+              onValueChange={(enabled) => setScheme(enabled ? "dark" : "light")}
+            />
+          }
+        />
+        <Button
+          variant="secondary"
+          disabled={override === "system"}
+          onPress={() => setScheme("system")}
+        >
+          Use system appearance
+        </Button>
+      </Section>
+    </Screen>
+  );
+}
+```
+
+To reach the new route from your home screen, import `Link` from `expo-router` and render `<Link href="/settings">Settings</Link>`.
+
+Open Settings, toggle dark mode, then tap **Use system appearance** to follow the device again. This example keeps the choice for the current session. To save it across launches, load the saved setting before mounting `ThemeProvider` and pass it as `defaultScheme`. Use `onOverrideChange` to write future changes to your storage. [Theme hooks](/hooks/)

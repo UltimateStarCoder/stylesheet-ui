@@ -3,14 +3,10 @@ import fs from "fs-extra";
 import prompts from "prompts";
 import pc from "picocolors";
 import { logger } from "../utils/logger";
-import { DEFAULT_CONFIG, getConfigPath, writeConfig } from "../utils/paths";
-import type { RegistryEntry, StylesheetUiConfig } from "../registry/schema";
+import { DEFAULT_CONFIG, getConfigPath, readConfig, writeConfig } from "../utils/paths";
+import { THEME_PRESETS, type ThemePreset } from "../registry/schema";
 import { applyRegistryEntries } from "./add";
-import { resolveInstallPlan } from "../registry";
-
-export const THEME_PRESETS = ["mono", "blue", "green", "violet", "rose"] as const;
-export type ThemePreset = (typeof THEME_PRESETS)[number];
-export const DEFAULT_PRESET: ThemePreset = "mono";
+import { parsePreset, resolveInstallPlan } from "../registry";
 
 const PRESET_DESCRIPTIONS: Record<ThemePreset, string> = {
   mono:   "Black / white accent (default)",
@@ -25,6 +21,7 @@ export type InitOptions = { yes?: boolean; preset?: string };
 export async function initCommand(opts: InitOptions = {}): Promise<void> {
   const cwd = process.cwd();
   const configPath = getConfigPath(cwd);
+  let config = DEFAULT_CONFIG;
 
   if (await fs.pathExists(configPath)) {
     logger.warn(`${path.basename(configPath)} already exists at ${cwd}.`);
@@ -40,41 +37,49 @@ export async function initCommand(opts: InitOptions = {}): Promise<void> {
         return;
       }
     }
+    config = await readConfig(cwd);
   }
 
-  let config: StylesheetUiConfig = DEFAULT_CONFIG;
-  let preset: ThemePreset = resolvePresetFlag(opts.preset);
+  let preset = opts.preset === undefined ? config.preset : parsePreset(opts.preset);
 
   if (!opts.yes) {
+    const presetChoices: prompts.Choice[] = THEME_PRESETS.map((name) => ({
+      title: name,
+      description: PRESET_DESCRIPTIONS[name],
+      value: name,
+    }));
+    if (preset === undefined) {
+      presetChoices.unshift({
+        title: "Keep existing colors",
+        description: "Preserve your custom palette during theme updates",
+        value: "custom",
+      });
+    }
     const answers = await prompts([
       {
         type: "text",
         name: "componentsPath",
         message: "Where should components live?",
-        initial: DEFAULT_CONFIG.paths.components,
+        initial: config.paths.components,
       },
       {
         type: "text",
         name: "themePath",
         message: "Where should theme tokens live?",
-        initial: DEFAULT_CONFIG.paths.theme,
+        initial: config.paths.theme,
       },
       {
         type: "text",
         name: "utilsPath",
         message: "Where should utils live?",
-        initial: DEFAULT_CONFIG.paths.utils,
+        initial: config.paths.utils,
       },
       {
         type: opts.preset ? null : "select",
         name: "preset",
         message: "Pick a theme:",
-        initial: THEME_PRESETS.indexOf(preset),
-        choices: THEME_PRESETS.map((name) => ({
-          title: name,
-          description: PRESET_DESCRIPTIONS[name],
-          value: name,
-        })),
+        initial: preset ? THEME_PRESETS.indexOf(preset) : 0,
+        choices: presetChoices,
       },
     ]);
 
@@ -88,32 +93,27 @@ export async function initCommand(opts: InitOptions = {}): Promise<void> {
         logger.dim("Cancelled.");
         return;
       }
-      preset = answers.preset as ThemePreset;
+      preset = answers.preset === "custom" ? undefined : parsePreset(answers.preset);
     }
 
-    // Derive aliases from the chosen paths so the import-rewriter and the
-    // on-disk layout can't silently diverge. A user who relocates components
-    // gets a matching alias instead of the stale default.
-    config = {
-      aliases: {
-        components: deriveAlias(answers.componentsPath),
-        theme:      deriveAlias(answers.themePath),
-        utils:      deriveAlias(answers.utilsPath),
-      },
-      paths: {
-        components: answers.componentsPath,
-        theme:      answers.themePath,
-        utils:      answers.utilsPath,
-      },
+    const paths = {
+      components: answers.componentsPath,
+      theme: answers.themePath,
+      utils: answers.utilsPath,
     };
+    const aliases = { ...config.aliases };
+    for (const key of ["components", "theme", "utils"] as const) {
+      if (paths[key] !== config.paths[key]) aliases[key] = deriveAlias(paths[key]);
+    }
+    config = { ...config, paths, aliases };
   }
 
+  config = { ...config, preset };
   await writeConfig(config, cwd);
   logger.success(`Wrote ${path.basename(configPath)}.`);
 
-  logger.step(`Installing foundation (theme: ${pc.cyan(preset)} + utils)...`);
-  const plan = await resolveInstallPlan(["theme", "utils"]);
-  applyPresetToPlan(plan, preset);
+  logger.step(`Installing foundation (theme: ${pc.cyan(preset ?? "custom")} + utils)...`);
+  const plan = await resolveInstallPlan(["theme", "utils"], preset);
   await applyRegistryEntries(plan, config, cwd, { skipIfExists: true });
 
   console.log("");
@@ -134,28 +134,4 @@ function deriveAlias(p: string): string {
     .replace(/^\.\//, "")
     .replace(/\/+$/, "");
   return `@/${normalized.replace(/^src\//, "")}`;
-}
-
-function resolvePresetFlag(value: string | undefined): ThemePreset {
-  if (!value) return DEFAULT_PRESET;
-  if ((THEME_PRESETS as readonly string[]).includes(value)) {
-    return value as ThemePreset;
-  }
-  throw new Error(
-    `Unknown theme preset "${value}". Available: ${THEME_PRESETS.join(", ")}.`,
-  );
-}
-
-// Swap the theme entry's colors.ts source to the chosen preset file. The
-// manifest's `from` defaults to presets/mono.ts; only non-mono picks need a swap.
-function applyPresetToPlan(plan: RegistryEntry[], preset: ThemePreset): void {
-  if (preset === DEFAULT_PRESET) return;
-  for (const entry of plan) {
-    if (entry.type !== "theme") continue;
-    for (const file of entry.files) {
-      if (file.to === "colors.ts") {
-        file.from = `theme/presets/${preset}.ts`;
-      }
-    }
-  }
 }

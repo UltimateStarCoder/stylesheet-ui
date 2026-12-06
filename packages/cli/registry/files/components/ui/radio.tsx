@@ -1,4 +1,5 @@
 import {
+  type ComponentRef,
   createContext,
   forwardRef,
   useContext,
@@ -97,7 +98,7 @@ export type RadioProps = Omit<PressableProps, "children" | "style" | "onPress"> 
 
 const SIZE_PX: Record<RadioSize, number> = { sm: 16, md: 20, lg: 24 };
 
-export const Radio = forwardRef<View, RadioProps>(function Radio(
+export const Radio = forwardRef<ComponentRef<typeof View>, RadioProps>(function Radio(
   { value, label, size = "md", disabled, style, ...rest },
   ref,
 ) {

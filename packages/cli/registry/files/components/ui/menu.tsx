@@ -1,4 +1,4 @@
-import { cloneElement, isValidElement, useRef, useState, type ReactElement, type ReactNode } from "react";
+import { type ComponentRef, cloneElement, isValidElement, useRef, useState, type ReactElement, type ReactNode } from "react";
 import {
   Dimensions,
   Modal as RNModal,
@@ -63,7 +63,7 @@ type AnchorRect = { x: number; y: number; width: number; height: number };
 
 export function Menu({ trigger, items, placement = "bottom-start", minWidth, style, ...rest }: MenuProps) {
   const styles = useStyles();
-  const anchorRef = useRef<View>(null);
+  const anchorRef = useRef<ComponentRef<typeof View>>(null);
   const [open, setOpen] = useState(false);
   const [anchor, setAnchor] = useState<AnchorRect | null>(null);
 

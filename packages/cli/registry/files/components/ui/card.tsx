@@ -1,4 +1,4 @@
-import { forwardRef, type ReactNode } from "react";
+import { type ComponentRef, forwardRef, type ReactNode } from "react";
 import {
   Pressable,
   View,
@@ -40,7 +40,7 @@ const useStyles = createStyles((t) => ({
   pressed: { opacity: 0.85 },
 }));
 
-export const Card = forwardRef<View, CardProps>(function Card(
+export const Card = forwardRef<ComponentRef<typeof View>, CardProps>(function Card(
   {
     children,
     surface = "default",

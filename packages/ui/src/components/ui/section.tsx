@@ -1,4 +1,4 @@
-import { forwardRef, type ReactNode } from "react";
+import { type ComponentRef, forwardRef, type ReactNode } from "react";
 import {
   Text,
   View,
@@ -34,7 +34,7 @@ const useStyles = createStyles((t) => ({
   },
 }));
 
-export const Section = forwardRef<View, SectionProps>(function Section(
+export const Section = forwardRef<ComponentRef<typeof View>, SectionProps>(function Section(
   { children, title, description, style, ...rest },
   ref,
 ) {

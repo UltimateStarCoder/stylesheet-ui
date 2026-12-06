@@ -1,4 +1,4 @@
-import { forwardRef, useState, type ReactNode } from "react";
+import { type ComponentRef, forwardRef, useState, type ReactNode } from "react";
 import { Pressable, Text, View, type ViewProps } from "react-native";
 import { Button } from "./button";
 import { Input } from "./input";
@@ -34,7 +34,7 @@ const useStyles = createStyles((t) => ({
   footer: { marginTop: t.spacing.xs, alignItems: "center" },
 }));
 
-export const SignInForm = forwardRef<View, SignInFormProps>(function SignInForm(
+export const SignInForm = forwardRef<ComponentRef<typeof View>, SignInFormProps>(function SignInForm(
   {
     onSubmit,
     loading = false,

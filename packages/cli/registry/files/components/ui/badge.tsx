@@ -1,4 +1,4 @@
-import { forwardRef, type ReactNode } from "react";
+import { type ComponentRef, forwardRef, type ReactNode } from "react";
 import {
   Text,
   View,
@@ -57,7 +57,7 @@ const useStyles = createStyles((t) => ({
   outlineLabel:     { color: t.colors.foreground },
 }));
 
-export const Badge = forwardRef<View, BadgeProps>(function Badge(
+export const Badge = forwardRef<ComponentRef<typeof View>, BadgeProps>(function Badge(
   { children, variant = "primary", size = "md", style, ...rest },
   ref,
 ) {

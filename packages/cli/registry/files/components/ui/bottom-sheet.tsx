@@ -5,19 +5,21 @@ import {
   useMemo,
   useRef,
   useState,
+  type ComponentRef,
   type ReactNode,
 } from "react";
 import {
   Dimensions,
   Modal as RNModal,
   Pressable,
+  ScrollView,
   View,
   type LayoutChangeEvent,
   type StyleProp,
   type ViewProps,
   type ViewStyle,
 } from "react-native";
-import { Gesture, GestureDetector } from "react-native-gesture-handler";
+import { GestureDetector, GestureHandlerRootView, usePanGesture } from "react-native-gesture-handler";
 import Animated, {
   interpolate,
   useAnimatedStyle,
@@ -46,6 +48,8 @@ export type BottomSheetProps = Omit<ViewProps, "children" | "style"> & {
   dismissOnBackdrop?: boolean;
   // Render the small drag-handle bar at the top. Defaults to true.
   showHandle?: boolean;
+  /** Scroll long content. Drag the handle to move or dismiss a scrollable sheet. */
+  scrollable?: boolean;
   children: ReactNode;
   /** Styles the animated sheet container (the bottom panel itself). */
   style?: StyleProp<ViewStyle>;
@@ -104,7 +108,7 @@ function absoluteFill(): ViewStyle {
   return { position: "absolute", top: 0, left: 0, right: 0, bottom: 0 };
 }
 
-export const BottomSheet = forwardRef<View, BottomSheetProps>(function BottomSheet(
+export const BottomSheet = forwardRef<ComponentRef<typeof View>, BottomSheetProps>(function BottomSheet(
   {
     visible,
     onClose,
@@ -113,9 +117,11 @@ export const BottomSheet = forwardRef<View, BottomSheetProps>(function BottomShe
     initialSnap = 0,
     dismissOnBackdrop = true,
     showHandle = true,
+    scrollable = false,
     children,
     style,
     contentStyle,
+    onLayout,
     ...rest
   },
   ref,
@@ -123,7 +129,7 @@ export const BottomSheet = forwardRef<View, BottomSheetProps>(function BottomShe
   const styles = useStyles();
   const insets = useSafeAreaInsets();
   const [screenH, setScreenH] = useState(() => Dimensions.get("window").height);
-  const [measuredContent, setMeasuredContent] = useState(0);
+  const [measuredHeight, setMeasuredHeight] = useState(0);
   // Render the RN <Modal> separately from the animated state so we can play
   // the close animation before unmounting.
   const [modalVisible, setModalVisible] = useState(visible);
@@ -142,11 +148,8 @@ export const BottomSheet = forwardRef<View, BottomSheetProps>(function BottomShe
     if (height !== undefined) {
       return [resolveSnap(height, screenH)];
     }
-    if (measuredContent > 0) {
-      return [Math.min(measuredContent + insets.bottom, screenH * 0.9)];
-    }
-    return [];
-  }, [snapPoints, height, screenH, measuredContent, insets.bottom]);
+    return measuredHeight > 0 ? [measuredHeight] : [];
+  }, [snapPoints, height, screenH, measuredHeight]);
 
   // The sheet container is rendered at the LARGEST snap height. Smaller snaps
   // are reached by pushing the sheet down via translateY so only that portion
@@ -187,63 +190,62 @@ export const BottomSheet = forwardRef<View, BottomSheetProps>(function BottomShe
     }
   }, [visible, sheetMaxHeight, modalVisible, translateY, restingPositions]);
 
-  const onLayoutContent = (e: LayoutChangeEvent) => {
-    setMeasuredContent(e.nativeEvent.layout.height);
+  const autoHeight = !snapPoints?.length && height === undefined;
+  const onLayoutSheet = (e: LayoutChangeEvent) => {
+    if (autoHeight) setMeasuredHeight(e.nativeEvent.layout.height);
+    onLayout?.(e);
   };
 
   const onLayoutModal = () => {
     setScreenH(Dimensions.get("window").height);
   };
 
-  const pan = useMemo(
-    () =>
-      Gesture.Pan()
-        .onStart(() => {
-          startY.value = translateY.value;
-        })
-        .onUpdate((e) => {
-          // Clamp between fully open (0) and fully closed (sheetMaxHeight).
-          // Allowing the full range lets the user drag UP to a larger snap or
-          // DOWN past the smallest snap to dismiss.
-          translateY.value = Math.max(
-            0,
-            Math.min(sheetMaxHeight, startY.value + e.translationY),
-          );
-        })
-        .onEnd((e) => {
-          const projected = translateY.value + e.velocityY * VELOCITY_PROJECTION;
-          const smallestSnapHeight = snapHeights[0] ?? 0;
-          const smallestRestingY = restingPositions[0] ?? 0;
+  const pan = usePanGesture({
+    onActivate: () => {
+      startY.value = translateY.value;
+    },
+    onUpdate: (e) => {
+      // Clamp between fully open (0) and fully closed (sheetMaxHeight).
+      // Allowing the full range lets the user drag UP to a larger snap or
+      // DOWN past the smallest snap to dismiss.
+      translateY.value = Math.max(
+        0,
+        Math.min(sheetMaxHeight, startY.value + e.translationY),
+      );
+    },
+    onDeactivate: (e) => {
+      const projected = translateY.value + e.velocityY * VELOCITY_PROJECTION;
+      const smallestSnapHeight = snapHeights[0] ?? 0;
+      const smallestRestingY = restingPositions[0] ?? 0;
 
-          // Dismiss when projected position is below the smallest snap by
-          // more than threshold, or a fast downward fling below it.
-          const dragPastSmallest = projected - smallestRestingY;
-          const shouldDismiss =
-            dragPastSmallest > smallestSnapHeight * DISMISS_THRESHOLD ||
-            (e.velocityY > FLING_DISMISS_VELOCITY && dragPastSmallest > 0);
+      // Dismiss when projected position is below the smallest snap by
+      // more than threshold, or a fast downward fling below it.
+      const dragPastSmallest = projected - smallestRestingY;
+      const shouldDismiss =
+        dragPastSmallest > smallestSnapHeight * DISMISS_THRESHOLD ||
+        (e.velocityY > FLING_DISMISS_VELOCITY && dragPastSmallest > 0);
 
-          if (shouldDismiss) {
-            translateY.value = withTiming(sheetMaxHeight, { duration: 180 }, (done) => {
-              if (done) scheduleOnRN(closeInternal);
-            });
-            return;
-          }
+      if (shouldDismiss) {
+        translateY.value = withTiming(sheetMaxHeight, { duration: 180 }, (done) => {
+          if (done) scheduleOnRN(closeInternal);
+        });
+        return;
+      }
 
-          // Snap to the resting position nearest the projected end-of-fling.
-          let nearestIdx = 0;
-          let nearestDist = Infinity;
-          for (let i = 0; i < restingPositions.length; i++) {
-            const d = Math.abs(projected - restingPositions[i]);
-            if (d < nearestDist) {
-              nearestDist = d;
-              nearestIdx = i;
-            }
-          }
-          scheduleOnRN(setCurrentSnap, nearestIdx);
-          translateY.value = withSpring(restingPositions[nearestIdx], SPRING_CONFIG);
-        }),
-    [sheetMaxHeight, snapHeights, restingPositions, closeInternal, translateY, startY],
-  );
+      // Snap to the resting position nearest the projected end-of-fling.
+      let nearestIdx = 0;
+      let nearestDist = Infinity;
+      for (let i = 0; i < restingPositions.length; i++) {
+        const d = Math.abs(projected - restingPositions[i]);
+        if (d < nearestDist) {
+          nearestDist = d;
+          nearestIdx = i;
+        }
+      }
+      scheduleOnRN(setCurrentSnap, nearestIdx);
+      translateY.value = withSpring(restingPositions[nearestIdx], SPRING_CONFIG);
+    },
+  });
 
   const sheetAnimatedStyle = useAnimatedStyle(() => ({
     transform: [{ translateY: translateY.value }],
@@ -258,6 +260,35 @@ export const BottomSheet = forwardRef<View, BottomSheetProps>(function BottomShe
     ),
   }));
 
+  const handle = showHandle && (
+    <View collapsable={false}>
+      <View style={styles.handle} accessibilityRole="none" />
+    </View>
+  );
+  const sheet = (
+    <Animated.View
+      {...rest}
+      onLayout={onLayoutSheet}
+      style={[
+        styles.sheet,
+        autoHeight
+          ? { maxHeight: screenH * 0.9, paddingBottom: insets.bottom }
+          : { height: sheetMaxHeight },
+        sheetAnimatedStyle,
+        style,
+      ]}
+    >
+      {scrollable && handle ? <GestureDetector gesture={pan}>{handle}</GestureDetector> : handle}
+      {scrollable ? (
+        <ScrollView contentContainerStyle={[styles.content, contentStyle]} keyboardShouldPersistTaps="handled">
+          {children}
+        </ScrollView>
+      ) : (
+        <View style={[styles.content, contentStyle]}>{children}</View>
+      )}
+    </Animated.View>
+  );
+
   // RN Modal still owns visibility / hardware back button.
   return (
     <RNModal
@@ -267,36 +298,19 @@ export const BottomSheet = forwardRef<View, BottomSheetProps>(function BottomShe
       statusBarTranslucent
       onShow={onLayoutModal}
     >
-      <View ref={ref} style={absoluteFill()}>
-        <Animated.View style={[styles.backdrop, backdropAnimatedStyle]}>
-          <Pressable
-            style={absoluteFill()}
-            onPress={dismissOnBackdrop ? onClose : undefined}
-            accessibilityRole="button"
-            accessibilityLabel="Close"
-          />
-        </Animated.View>
-
-        <GestureDetector gesture={pan}>
-          <Animated.View
-            style={[
-              styles.sheet,
-              sheetMaxHeight > 0 && { height: sheetMaxHeight },
-              sheetAnimatedStyle,
-              style,
-            ]}
-            {...rest}
-          >
-            {showHandle && <View style={styles.handle} accessibilityRole="none" />}
-            <View
-              style={[styles.content, contentStyle]}
-              onLayout={onLayoutContent}
-            >
-              {children}
-            </View>
+      <GestureHandlerRootView>
+        <View ref={ref} style={absoluteFill()}>
+          <Animated.View style={[styles.backdrop, backdropAnimatedStyle]}>
+            <Pressable
+              style={absoluteFill()}
+              onPress={dismissOnBackdrop ? onClose : undefined}
+              accessibilityRole="button"
+              accessibilityLabel="Close"
+            />
           </Animated.View>
-        </GestureDetector>
-      </View>
+          {scrollable ? sheet : <GestureDetector gesture={pan}>{sheet}</GestureDetector>}
+        </View>
+      </GestureHandlerRootView>
     </RNModal>
   );
 });

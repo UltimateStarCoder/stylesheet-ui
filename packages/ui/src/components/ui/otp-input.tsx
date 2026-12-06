@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useRef, useState } from "react";
+import { type ComponentRef, forwardRef, useEffect, useRef, useState } from "react";
 import {
   Pressable,
   StyleSheet,
@@ -72,7 +72,7 @@ const useStyles = createStyles((t) => ({
   },
 }));
 
-export const OtpInput = forwardRef<TextInput, OtpInputProps>(function OtpInput(
+export const OtpInput = forwardRef<ComponentRef<typeof TextInput>, OtpInputProps>(function OtpInput(
   {
     value,
     onChange,
@@ -89,7 +89,7 @@ export const OtpInput = forwardRef<TextInput, OtpInputProps>(function OtpInput(
   ref,
 ) {
   const styles = useStyles();
-  const inputRef = useRef<TextInput | null>(null);
+  const inputRef = useRef<ComponentRef<typeof TextInput> | null>(null);
   const [focused, setFocused] = useState(false);
   const [secondsLeft, setSecondsLeft] = useState(resendSeconds);
 
@@ -141,7 +141,7 @@ export const OtpInput = forwardRef<TextInput, OtpInputProps>(function OtpInput(
           ref={(node) => {
             inputRef.current = node;
             if (typeof ref === "function") ref(node);
-            else if (ref) (ref as React.MutableRefObject<TextInput | null>).current = node;
+            else if (ref) ref.current = node;
           }}
           value={value}
           onChangeText={handleChange}

@@ -1,4 +1,4 @@
-import { forwardRef, type ReactNode } from "react";
+import { type ComponentRef, forwardRef, type ReactNode } from "react";
 import {
   Pressable,
   Text,
@@ -50,7 +50,7 @@ const useStyles = createStyles((t) => ({
   },
 }));
 
-export const Checkbox = forwardRef<View, CheckboxProps>(function Checkbox(
+export const Checkbox = forwardRef<ComponentRef<typeof View>, CheckboxProps>(function Checkbox(
   { checked, onCheckedChange, label, size = "md", disabled, style, ...rest },
   ref,
 ) {

@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useRef } from "react";
+import { type ComponentRef, forwardRef, useEffect, useRef } from "react";
 import {
   Animated,
   Easing,
@@ -35,7 +35,7 @@ const useStyles = createStyles((t) => ({
 const ANIMATION_DURATION = 200;
 const INDETERMINATE_DURATION = 1200;
 
-export const Progress = forwardRef<View, ProgressProps>(function Progress(
+export const Progress = forwardRef<ComponentRef<typeof View>, ProgressProps>(function Progress(
   { value = 0, indeterminate = false, height = 8, style, ...rest },
   ref,
 ) {

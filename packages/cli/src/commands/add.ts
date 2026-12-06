@@ -1,5 +1,6 @@
 import path from "node:path";
 import fs from "fs-extra";
+import semver from "semver";
 import { logger } from "../utils/logger";
 import { copyFileSafely, type CopyResult } from "../utils/fs";
 import { destinationRoot, readConfig } from "../utils/paths";
@@ -24,11 +25,11 @@ export async function addCommand(
   const cwd = process.cwd();
   const config = await readConfig(cwd);
 
-  const plan = await resolveInstallPlan(components);
+  const plan = await resolveInstallPlan(components, config.preset);
   const requested = new Set(components);
 
   if (!opts.dryRun && !opts.diff) {
-    await warnMissingPeers(plan, cwd);
+    await warnPeerDependencies(plan, cwd);
   }
 
   if (opts.diff) {
@@ -58,7 +59,7 @@ export async function addCommand(
 export type ApplyOptions = {
   /** Names the user typed on the CLI; everything else is a transitive dep. */
   requested?: Set<string>;
-  /** Skip prompts; preserve files with local edits. */
+  /** Skip prompts and keep files that differ from the bundled source. */
   yes?: boolean;
   /** Overwrite even files with local edits. */
   force?: boolean;
@@ -145,10 +146,9 @@ function plural(n: number): string {
   return n === 1 ? "" : "s";
 }
 
-// Reads the consumer's package.json and warns about any npm peers the install
-// plan declares that are not already installed. Non-fatal — the user may have
-// a non-standard setup, and we would rather warn than block.
-async function warnMissingPeers(plan: RegistryEntry[], cwd: string): Promise<void> {
+// Check declared ranges when both are semver; consumers can also use local
+// packages, workspace protocols, and other non-semver dependency specifiers.
+export async function warnPeerDependencies(plan: RegistryEntry[], cwd: string): Promise<void> {
   const pkgPath = path.join(cwd, "package.json");
   if (!(await fs.pathExists(pkgPath))) return;
 
@@ -165,26 +165,28 @@ async function warnMissingPeers(plan: RegistryEntry[], cwd: string): Promise<voi
     ...((pkg.peerDependencies as Record<string, string>) ?? {}),
   };
 
-  const missing = new Map<string, { range: string; neededBy: string[] }>();
+  const required = new Map<string, { range: string; neededBy: string[] }>();
   for (const entry of plan) {
     const peers = entry.peerDependencies;
     if (!peers) continue;
     for (const [name, range] of Object.entries(peers)) {
-      if (installed[name]) continue;
-      const slot = missing.get(name);
+      const declared = installed[name];
+      if (declared && (!semver.validRange(declared) || semver.intersects(declared, range))) continue;
+      const slot = required.get(name);
       if (slot) slot.neededBy.push(entry.name);
-      else missing.set(name, { range, neededBy: [entry.name] });
+      else required.set(name, { range, neededBy: [entry.name] });
     }
   }
 
-  if (missing.size === 0) return;
+  if (required.size === 0) return;
 
-  logger.warn("Missing peer dependencies:");
-  for (const [name, { range, neededBy }] of missing) {
-    logger.dim(`  ${name}@${range}  (needed by ${neededBy.join(", ")})`);
+  logger.warn("Peer dependencies to install or update:");
+  for (const [name, { range, neededBy }] of required) {
+    const declared = installed[name] ? `, project declares ${installed[name]}` : "";
+    logger.dim(`  ${name}@${range}  (needed by ${neededBy.join(", ")}${declared})`);
   }
 
-  const command = installCommand(Array.from(missing.keys()), installed, cwd);
+  const command = installCommand(Array.from(required.keys()), installed, cwd);
   logger.info("");
   logger.info("  Install with:");
   logger.info("    " + command);

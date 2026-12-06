@@ -1,4 +1,4 @@
-import { cloneElement, isValidElement, useRef, useState, type ReactElement } from "react";
+import { type ComponentRef, cloneElement, isValidElement, useRef, useState, type ReactElement } from "react";
 import {
   Dimensions,
   Modal as RNModal,
@@ -45,7 +45,7 @@ type AnchorRect = { x: number; y: number; width: number; height: number };
 
 export function Tooltip({ children, label, placement = "top", duration = 2000, style, ...rest }: TooltipProps) {
   const styles = useStyles();
-  const anchorRef = useRef<View>(null);
+  const anchorRef = useRef<ComponentRef<typeof View>>(null);
   const [open, setOpen] = useState(false);
   const [anchor, setAnchor] = useState<AnchorRect | null>(null);
   const dismissTimer = useRef<ReturnType<typeof setTimeout> | null>(null);

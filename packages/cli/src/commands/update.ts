@@ -3,7 +3,7 @@ import path from "node:path";
 import { logger } from "../utils/logger";
 import { destinationRoot, readConfig } from "../utils/paths";
 import { listAllEntries, resolveInstallPlan } from "../registry";
-import { applyRegistryEntries } from "./add";
+import { applyRegistryEntries, warnPeerDependencies } from "./add";
 import type { RegistryEntry, StylesheetUiConfig } from "../registry/schema";
 
 export type UpdateOptions = {
@@ -19,8 +19,8 @@ export type UpdateOptions = {
  *
  * With no arguments, refreshes every component whose files are present on
  * disk. With arguments, refreshes only the named components. Overwrite
- * semantics match `add`: `--yes` preserves locally-edited files, `--force`
- * clobbers them.
+ * semantics match `add`: `--yes` keeps differing files and `--force`
+ * overwrites them.
  */
 export async function updateCommand(
   components: string[],
@@ -41,7 +41,8 @@ export async function updateCommand(
 
   logger.step(`Updating ${targets.join(", ")}...`);
 
-  const plan = await resolveInstallPlan(targets);
+  const plan = await resolveInstallPlan(targets, config.preset);
+  if (!opts.dryRun && !opts.diff) await warnPeerDependencies(plan, cwd);
   const requested = new Set(targets);
 
   await applyRegistryEntries(plan, config, cwd, {

@@ -1,4 +1,4 @@
-import { forwardRef } from "react";
+import { type ComponentRef, forwardRef } from "react";
 import {
   View,
   type StyleProp,
@@ -19,7 +19,7 @@ export type DividerProps = Omit<ViewProps, "style"> & {
 
 // Divider style values are all prop-derived (thickness, inset, orientation),
 // so the layout is built inline. Only the border color comes from the theme.
-export const Divider = forwardRef<View, DividerProps>(function Divider(
+export const Divider = forwardRef<ComponentRef<typeof View>, DividerProps>(function Divider(
   { orientation = "horizontal", inset = "none", thickness = 1, style, ...rest },
   ref,
 ) {

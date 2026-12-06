@@ -1,4 +1,4 @@
-import { forwardRef, useState, type ReactNode } from "react";
+import { type ComponentRef, forwardRef, useState, type ReactNode } from "react";
 import { Text, View, type ViewProps } from "react-native";
 import * as WebBrowser from "expo-web-browser";
 import { Button } from "./button";
@@ -62,7 +62,7 @@ const useStyles = createStyles((t) => ({
   footer: { marginTop: t.spacing.xs, alignItems: "center" },
 }));
 
-export const SignUpForm = forwardRef<View, SignUpFormProps>(function SignUpForm(
+export const SignUpForm = forwardRef<ComponentRef<typeof View>, SignUpFormProps>(function SignUpForm(
   {
     onSubmit,
     loading = false,

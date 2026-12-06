@@ -17,9 +17,9 @@ import {
 } from "react-native";
 import { createStyles } from "../../utils/use-styles";
 
-// LayoutAnimation needs an explicit opt-in on Android.
-if (Platform.OS === "android" && UIManager.setLayoutAnimationEnabledExperimental) {
-  UIManager.setLayoutAnimationEnabledExperimental(true);
+// Only the legacy Android renderer needs to opt in to layout animations.
+if (Platform.OS === "android" && !("nativeFabricUIManager" in globalThis)) {
+  UIManager.setLayoutAnimationEnabledExperimental?.(true);
 }
 
 export type AccordionType = "single" | "multiple";

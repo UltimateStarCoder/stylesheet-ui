@@ -1,41 +1,101 @@
 ---
 title: Getting started
-description: Install stylesheet-ui in an Expo / React Native project.
+description: Add your first stylesheet-ui component to an Expo app and run it.
 ---
 
-## 1. Initialize
+## 1. Open your Expo project
+
+Use a TypeScript Expo project. The stylesheet-ui CLI runs on Node.js 20 or later. Use a Node version supported by your Expo SDK as well. The showcase uses Expo SDK 58 and React Native 0.88.
+
+For a new project, start with the Expo Router template. [Create an Expo project](https://docs.expo.dev/get-started/create-a-project/)
 
 ```sh
-npx stylesheet-ui init
+npx create-expo-app@latest my-app
+cd my-app
 ```
 
-Writes `stylesheet-ui.json` and copies the theme + utils into your project.
+## 2. Copy the theme and Button
 
-## 2. Wrap your app
+Check that `@/*` maps to `./src/*` in your TypeScript config. If your project has no `@/*` alias, merge this mapping into `tsconfig.json` and restart Expo if it was running. [Expo path aliases](https://docs.expo.dev/guides/typescript/#path-aliases-optional)
 
-```tsx title="app/_layout.tsx"
-import { ThemeProvider } from "@/theme";
-
-export default function RootLayout() {
-  return <ThemeProvider><Stack /></ThemeProvider>;
+```json title="tsconfig.json"
+{
+  "extends": "expo/tsconfig.base",
+  "compilerOptions": {
+    "paths": {
+      "@/*": ["./src/*"]
+    }
+  }
 }
 ```
 
-## 3. Add components
+With `@/*` mapped to `./src/*`, run these commands:
 
 ```sh
-npx stylesheet-ui add button input card
+npx stylesheet-ui init --yes
+npx stylesheet-ui add button --yes
 ```
 
-## 4. Use them
+The CLI writes `stylesheet-ui.json` and puts the foundation in `src/theme` and `src/utils`. Your button lives in `src/components/ui/button.tsx`. Edit and commit those files with your app.
 
-```tsx
+If your app already uses `@/*` for a different directory, run `npx stylesheet-ui init` without `--yes` to choose where the copies go. Match the config's `aliases` to the existing path mapping before running `add`. For an alias mapped to the project root, choose `components/ui`, `theme`, and `utils` when prompted.
+
+## 3. Wrap your navigator
+
+In a fresh default Expo project, replace the starter `src/app/_layout.tsx` with this minimal stack layout to follow the examples. If you already have navigation set up, wrap your existing navigator and providers with the stylesheet-ui `ThemeProvider`. In an app without Expo Router, wrap your root component instead.
+
+```tsx title="src/app/_layout.tsx"
+import { Stack } from "expo-router";
+import { ThemeProvider } from "@/theme";
+
+export default function RootLayout() {
+  return (
+    <ThemeProvider>
+      <Stack />
+    </ThemeProvider>
+  );
+}
+```
+
+## 4. Try the Button
+
+Put this in an existing route. Use `src/app/index.tsx` for a project with a root index, or edit the index route inside your tab group if the template uses tabs.
+
+```tsx title="src/app/index.tsx"
+import { useState } from "react";
+import { StyleSheet, View } from "react-native";
 import { Button } from "@/components/ui/button";
 
-<Button onPress={() => {}}>Hello world</Button>
+export default function HomeScreen() {
+  const [count, setCount] = useState(0);
+
+  return (
+    <View style={styles.screen}>
+      <Button onPress={() => setCount((value) => value + 1)}>
+        Count: {count}
+      </Button>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+});
 ```
 
-The copied files are yours. Edit freely.
+```sh
+npx expo start
+```
+
+Open the app and check that pressing the button increases the count. Then [build a settings screen](/recipes/settings-screen/) to see how the components work together.
+
+## Component requirements
+
+Button and the theme use React and React Native. Some components need extra packages. Screen uses Safe Area Context. BottomSheet and Select need an Expo SDK with React Native Gesture Handler 3 support, plus Reanimated, Worklets, and Safe Area Context. The CLI lists missing or incompatible peer dependencies when you add a component. For Expo apps, follow the suggested `npx expo install` command to use versions compatible with your SDK.
 
 ## CLI commands
 
@@ -44,11 +104,14 @@ npx stylesheet-ui init             # set up the project
 npx stylesheet-ui add <name…>      # add component(s)
 npx stylesheet-ui update [name…]   # refresh installed components (alias: up)
 npx stylesheet-ui list             # show every component (alias: ls)
+npx stylesheet-ui view select      # inspect files and peer requirements
 ```
+
+Use `list --json` to read the catalog in a script. `view select --json` includes Select and its dependencies in install order and works before `init`. In an initialized project, `add select --dry-run` previews the files for that project.
 
 Flags on `add` and `update`:
 
-- `-y, --yes` — skip prompts; preserve locally-edited files
+- `-y, --yes` keeps existing files that differ from the bundled source, including older copies
 - `-f, --force` — overwrite even files with local edits
 - `-d, --dry-run` — preview what would change
 - `--diff` — unified diff vs. the registry version
@@ -60,6 +123,7 @@ Flags on `add` and `update`:
 
 ```json
 {
+  "preset": "mono",
   "aliases": {
     "components": "@/components/ui",
     "theme": "@/theme",
@@ -73,7 +137,7 @@ Flags on `add` and `update`:
 }
 ```
 
-`paths.*` is where files land. `aliases.*` is what imports use.
+`paths.*` is where files land. `aliases.*` is what imports use. Theme updates use the saved `preset`. Rerunning `init --yes` keeps your paths, aliases, and preset.
 
 ## Icons
 

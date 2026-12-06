@@ -1,4 +1,4 @@
-import { forwardRef, type ReactNode } from "react";
+import { type ComponentRef, forwardRef, type ReactNode } from "react";
 import {
   Pressable,
   Text,
@@ -58,7 +58,7 @@ const useStyles = createStyles((t) => ({
   },
 }));
 
-export const Alert = forwardRef<View, AlertProps>(function Alert(
+export const Alert = forwardRef<ComponentRef<typeof View>, AlertProps>(function Alert(
   { variant = "info", title, description, icon, onClose, children, style, ...rest },
   ref,
 ) {

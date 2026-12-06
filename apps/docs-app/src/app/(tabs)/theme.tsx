@@ -79,10 +79,10 @@ export default function ThemeScreen() {
   const theme = useTheme();
   const styles = useStyles();
 
-  const colorEntries = Object.entries(theme.colors) as Array<[string, string]>;
-  const spacingEntries = Object.entries(spacing) as Array<[string, number]>;
-  const radiusEntries  = Object.entries(radius)  as Array<[string, number]>;
-  const typeSizes      = Object.entries(typography.fontSize) as Array<[string, number]>;
+  const colorEntries = Object.entries(theme.colors);
+  const spacingEntries = Object.entries(spacing);
+  const radiusEntries = Object.entries(radius);
+  const typeSizes = Object.entries(typography.fontSize);
 
   return (
     <ScrollView contentContainerStyle={styles.container}>

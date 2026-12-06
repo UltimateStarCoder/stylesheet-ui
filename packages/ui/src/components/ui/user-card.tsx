@@ -1,4 +1,4 @@
-import { forwardRef } from "react";
+import { type ComponentRef, forwardRef } from "react";
 import { Text, View, type StyleProp, type ViewProps, type ViewStyle } from "react-native";
 import { Avatar } from "./avatar";
 import { Button } from "./button";
@@ -39,7 +39,7 @@ const useStyles = createStyles((t) => ({
   },
 }));
 
-export const UserCard = forwardRef<View, UserCardProps>(function UserCard(
+export const UserCard = forwardRef<ComponentRef<typeof View>, UserCardProps>(function UserCard(
   { name, email, imageUrl, onSignOut, signOutLabel = "Sign out", loading = false, style, ...rest },
   ref,
 ) {

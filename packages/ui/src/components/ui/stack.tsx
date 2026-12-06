@@ -1,4 +1,4 @@
-import { forwardRef, type ReactNode } from "react";
+import { type ComponentRef, forwardRef, type ReactNode } from "react";
 import { View, type ViewProps, type ViewStyle } from "react-native";
 import { useTheme } from "../../theme/use-theme";
 import type { SpacingKey } from "../../theme/spacing";
@@ -36,7 +36,7 @@ const JUSTIFY_MAP: Record<StackJustify, ViewStyle["justifyContent"]> = {
 // Stack's styles are 100% prop-derived. There's nothing static to hoist via
 // createStyles, so the layout object is built inline. Light/dark doesn't
 // affect any of these values; only props do.
-export const Stack = forwardRef<View, StackProps>(function Stack(
+export const Stack = forwardRef<ComponentRef<typeof View>, StackProps>(function Stack(
   { children, direction = "column", gap = "none", align, justify, wrap, style, ...rest },
   ref,
 ) {
@@ -56,14 +56,14 @@ export const Stack = forwardRef<View, StackProps>(function Stack(
 });
 
 // Convenience aliases — HStack is horizontal, VStack is the default vertical.
-export const HStack = forwardRef<View, Omit<StackProps, "direction">>(function HStack(
+export const HStack = forwardRef<ComponentRef<typeof View>, Omit<StackProps, "direction">>(function HStack(
   props,
   ref,
 ) {
   return <Stack ref={ref} direction="row" {...props} />;
 });
 
-export const VStack = forwardRef<View, Omit<StackProps, "direction">>(function VStack(
+export const VStack = forwardRef<ComponentRef<typeof View>, Omit<StackProps, "direction">>(function VStack(
   props,
   ref,
 ) {

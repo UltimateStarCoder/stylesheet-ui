@@ -11,7 +11,7 @@ env:
 
 jobs:
   validate:
-    name: typecheck + registry sync
+    name: typecheck, CLI tests and registry sync
     runs-on: ubuntu-latest
 
     steps:
@@ -27,6 +27,12 @@ jobs:
 
       - name: Typecheck all workspaces
         run: npm run typecheck
+
+      - name: Run CLI tests
+        run: npm test --workspace stylesheet-ui
+
+      - name: Lint Expo showcase
+        run: npm run lint --workspace docs-app
 
       # Re-runs the sync. If packages/ui/src has drifted from the bundled
       # registry, or a manifest is missing a dep, this step exits non-zero.
@@ -48,7 +54,7 @@ jobs:
         run: npm run cli:build
 
   smoke:
-    name: cli scratch-install + docs-app web build
+    name: CLI scratch install and docs builds
     runs-on: ubuntu-latest
     needs: validate
 
@@ -71,6 +77,9 @@ jobs:
       - name: Export docs-app web build
         working-directory: apps/docs-app
         run: npx expo export --platform web
+
+      - name: Build Astro documentation
+        run: npm run build --workspace docs-site
 
       # Pack the built CLI into a tarball so a scratch project can `npm install`
       # it exactly the way an end user would consume it from the registry.
@@ -107,14 +116,12 @@ jobs:
               "lib": ["ES2020", "DOM"],
               "module": "ESNext",
               "moduleResolution": "bundler",
-              "jsx": "react-native",
+              "jsx": "react-jsx",
               "strict": true,
               "esModuleInterop": true,
               "skipLibCheck": true,
               "noEmit": true,
-              "baseUrl": ".",
-              "paths": { "@/*": ["src/*"] },
-              "ignoreDeprecations": "6.0"
+              "paths": { "@/*": ["./src/*"] }
             },
             "include": ["src/**/*"]
           }

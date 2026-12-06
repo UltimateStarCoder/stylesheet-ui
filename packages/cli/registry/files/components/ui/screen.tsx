@@ -1,4 +1,4 @@
-import { forwardRef, type ReactNode } from "react";
+import { type ComponentRef, forwardRef, type ReactNode } from "react";
 import {
   ScrollView,
   View,
@@ -30,7 +30,7 @@ export type ScreenProps = Omit<ViewProps, "children" | "style"> & {
 // Screen's styles are mostly prop-derived (which theme color, whether to
 // scroll, padding). The static parts aren't worth a separate createStyles
 // hook — inline composition is clearer here.
-export const Screen = forwardRef<View, ScreenProps>(function Screen(
+export const Screen = forwardRef<ComponentRef<typeof View>, ScreenProps>(function Screen(
   {
     children,
     scroll = true,
@@ -55,7 +55,7 @@ export const Screen = forwardRef<View, ScreenProps>(function Screen(
 
   const inner = scroll ? (
     <ScrollView
-      ref={ref as unknown as React.Ref<ScrollView>}
+      ref={ref as unknown as React.Ref<ComponentRef<typeof ScrollView>>}
       contentContainerStyle={[bodyStyle, contentStyle]}
       keyboardShouldPersistTaps="handled"
       {...scrollProps}

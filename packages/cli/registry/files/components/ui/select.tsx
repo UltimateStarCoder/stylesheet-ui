@@ -1,4 +1,4 @@
-import { forwardRef, useState } from "react";
+import { forwardRef, useState, type ComponentRef } from "react";
 import {
   Pressable,
   Text,
@@ -63,7 +63,7 @@ const useStyles = createStyles((t) => ({
   },
 }));
 
-export const Select = forwardRef<View, SelectProps>(function Select(
+export const Select = forwardRef<ComponentRef<typeof View>, SelectProps>(function Select(
   {
     value,
     defaultValue,
@@ -116,7 +116,7 @@ export const Select = forwardRef<View, SelectProps>(function Select(
         <Text style={styles.chevron}>▾</Text>
       </Pressable>
 
-      <BottomSheet visible={open} onClose={() => setOpen(false)}>
+      <BottomSheet visible={open} onClose={() => setOpen(false)} scrollable>
         {options.map((opt) => (
           <ListItem
             key={opt.value}

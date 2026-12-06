@@ -1,4 +1,4 @@
-import { forwardRef, type ReactNode } from "react";
+import { type ComponentRef, forwardRef, type ReactNode } from "react";
 import {
   Pressable,
   Text,
@@ -44,7 +44,7 @@ const useStyles = createStyles((t) => ({
   },
 }));
 
-export const ListItem = forwardRef<View, ListItemProps>(function ListItem(
+export const ListItem = forwardRef<ComponentRef<typeof View>, ListItemProps>(function ListItem(
   { title, subtitle, left, right, onPress, disabled, style, ...rest },
   ref,
 ) {

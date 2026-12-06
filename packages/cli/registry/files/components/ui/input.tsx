@@ -1,4 +1,4 @@
-import { forwardRef, useState, type ReactNode } from "react";
+import { type ComponentRef, forwardRef, useState, type ReactNode } from "react";
 import {
   Text,
   TextInput,
@@ -63,7 +63,7 @@ const useStyles = createStyles((t) => ({
   },
 }));
 
-export const Input = forwardRef<TextInput, InputProps>(function Input(
+export const Input = forwardRef<ComponentRef<typeof TextInput>, InputProps>(function Input(
   { label, error, leftIcon, containerStyle, onFocus, onBlur, editable = true, ...rest },
   ref,
 ) {

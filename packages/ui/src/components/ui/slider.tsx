@@ -4,31 +4,59 @@ import {
   useMemo,
   useRef,
   useState,
+  type ComponentRef,
 } from "react";
 import {
   PanResponder,
+  Platform,
   View,
   type LayoutChangeEvent,
+  type NativeSyntheticEvent,
   type StyleProp,
   type ViewProps,
   type ViewStyle,
 } from "react-native";
 import { createStyles } from "../../utils/use-styles";
 
-export type SliderProps = Omit<ViewProps, "children" | "style" | "onLayout"> & {
+// Older React Native types did not include the keyboard event forwarded on web.
+type SliderKeyEvent = ViewProps extends { onKeyDown?: (event: infer Event) => void }
+  ? Event
+  : NativeSyntheticEvent<{ key: string }>;
+
+export type SliderProps = Omit<ViewProps, "children" | "style" | "onLayout" | "onKeyDown"> & {
   value: number;
   onValueChange: (next: number) => void;
-  // Fires when the user finishes a drag (good for committing to state/network).
+  // Fires at the end of a drag or after a keyboard or assistive action.
   onSlidingComplete?: (next: number) => void;
   min?: number;
   max?: number;
   step?: number;
   disabled?: boolean;
   style?: StyleProp<ViewStyle>;
+  onKeyDown?: (event: SliderKeyEvent) => void;
 };
 
 const THUMB_PX = 22;
 const TRACK_HEIGHT = 4;
+const ADJUST_ACTIONS = [{ name: "increment" }, { name: "decrement" }] as const;
+
+function adjustValue(value: number, min: number, max: number, step: number | undefined, direction: -1 | 1) {
+  if (max <= min) return min;
+  const current = Math.min(Math.max(value, min), max);
+  if (!step || step <= 0) {
+    // A continuous slider advances by one percent of its range.
+    return Math.min(Math.max(current + direction * (max - min) / 100, min), max);
+  }
+
+  // Move to the next grid point in the chosen direction. The maximum is
+  // reachable even when the final interval is shorter than a full step.
+  const position = (current - min) / step;
+  const nearest = Math.round(position);
+  const onStep = Math.abs(position - nearest) <= Number.EPSILON * Math.max(1, Math.abs(position)) * 4;
+  const grid = onStep ? nearest : position;
+  const target = direction === 1 ? Math.floor(grid) + 1 : Math.ceil(grid) - 1;
+  return Math.min(Math.max(min + target * step, min), max);
+}
 
 const useStyles = createStyles((t) => ({
   // Dynamic fill width and thumb left are applied inline; everything else
@@ -63,7 +91,7 @@ const useStyles = createStyles((t) => ({
   disabled: { opacity: 0.5 },
 }));
 
-export const Slider = forwardRef<View, SliderProps>(function Slider(
+export const Slider = forwardRef<ComponentRef<typeof View>, SliderProps>(function Slider(
   {
     value,
     onValueChange,
@@ -73,6 +101,12 @@ export const Slider = forwardRef<View, SliderProps>(function Slider(
     step,
     disabled,
     style,
+    accessibilityActions,
+    accessibilityState,
+    accessibilityValue,
+    onAccessibilityAction,
+    onKeyDown,
+    focusable,
     ...rest
   },
   ref,
@@ -81,22 +115,22 @@ export const Slider = forwardRef<View, SliderProps>(function Slider(
   const [width, setWidth] = useState(0);
   // Latest props captured for the PanResponder closure; pan handlers are
   // created once on mount, so we use refs to read fresh state inside them.
-  const propsRef = useRef({ value, onValueChange, onSlidingComplete, min, max, step, width, disabled });
-  propsRef.current = { value, onValueChange, onSlidingComplete, min, max, step, width, disabled };
-
-  const clampAndStep = useCallback((raw: number) => {
-    const { min, max, step } = propsRef.current;
-    let v = Math.min(Math.max(raw, min), max);
-    if (step && step > 0) v = Math.round((v - min) / step) * step + min;
-    return v;
-  }, []);
+  const propsRef = useRef({ onValueChange, onSlidingComplete, min, max, step, width, disabled });
+  propsRef.current = { onValueChange, onSlidingComplete, min, max, step, width, disabled };
 
   const pixelToValue = useCallback((px: number) => {
-    const { min, max, width } = propsRef.current;
-    if (width <= 0) return min;
-    const ratio = Math.min(Math.max(px / width, 0), 1);
-    return clampAndStep(min + ratio * (max - min));
-  }, [clampAndStep]);
+    const { min, max, step, width } = propsRef.current;
+    if (px <= 0 || width <= 0 || max <= min) return min;
+    if (px >= width) return max;
+
+    const raw = min + (px / width) * (max - min);
+    if (!step || step <= 0) return raw;
+
+    // The last interval can be shorter than a full step.
+    const lower = min + Math.floor((raw - min) / step) * step;
+    const upper = Math.min(lower + step, max);
+    return raw - lower < upper - raw ? lower : upper;
+  }, []);
 
   const responder = useMemo(
     () =>
@@ -119,8 +153,8 @@ export const Slider = forwardRef<View, SliderProps>(function Slider(
     [pixelToValue],
   );
 
-  const range = Math.max(max - min, 1);
-  const ratio = Math.min(Math.max((value - min) / range, 0), 1);
+  const range = max - min;
+  const ratio = range > 0 ? Math.min(Math.max((value - min) / range, 0), 1) : 0;
   const fillWidth = width * ratio;
   const thumbLeft = fillWidth - THUMB_PX / 2;
 
@@ -128,13 +162,75 @@ export const Slider = forwardRef<View, SliderProps>(function Slider(
     setWidth(e.nativeEvent.layout.width);
   };
 
+  const commitAdjustment = (next: number) => {
+    if (disabled || next === value) return;
+    onValueChange(next);
+    onSlidingComplete?.(next);
+  };
+
+  const handleAccessibilityAction: ViewProps["onAccessibilityAction"] = (event) => {
+    onAccessibilityAction?.(event);
+    const { actionName } = event.nativeEvent;
+    if (event.isDefaultPrevented()) return;
+    if (actionName === "increment" || actionName === "decrement") {
+      commitAdjustment(adjustValue(value, min, max, step, actionName === "increment" ? 1 : -1));
+    }
+  };
+
+  const handleKeyDown = (event: SliderKeyEvent) => {
+    onKeyDown?.(event);
+    if (disabled || event.isDefaultPrevented()) return;
+
+    let next: number;
+    switch (event.nativeEvent.key) {
+      case "ArrowRight":
+      case "ArrowUp":
+        next = adjustValue(value, min, max, step, 1);
+        break;
+      case "ArrowLeft":
+      case "ArrowDown":
+        next = adjustValue(value, min, max, step, -1);
+        break;
+      case "Home":
+        next = min;
+        break;
+      case "End":
+        next = Math.max(min, max);
+        break;
+      default:
+        return;
+    }
+    event.preventDefault();
+    commitAdjustment(next);
+  };
+
+  const a11yValue = { min, max, now: value, ...accessibilityValue };
+  const actions = accessibilityActions ?? [];
+  const webProps = Platform.OS === "web" ? {
+    "aria-disabled": disabled || accessibilityState?.disabled,
+    "aria-valuemin": a11yValue.min,
+    "aria-valuemax": a11yValue.max,
+    "aria-valuenow": a11yValue.now,
+    "aria-valuetext": a11yValue.text,
+    onKeyDown: handleKeyDown,
+  } : { onKeyDown };
+
   return (
     <View
       ref={ref}
       onLayout={onLayout}
       style={[styles.root, disabled && styles.disabled, style]}
+      accessible
       accessibilityRole="adjustable"
-      accessibilityValue={{ min, max, now: value }}
+      accessibilityValue={a11yValue}
+      accessibilityState={{ ...accessibilityState, disabled: disabled || accessibilityState?.disabled }}
+      accessibilityActions={disabled ? actions : [
+        ...actions,
+        ...ADJUST_ACTIONS.filter((action) => !actions.some(({ name }) => name === action.name)),
+      ]}
+      onAccessibilityAction={handleAccessibilityAction}
+      focusable={focusable ?? (Platform.OS === "web" ? !disabled : undefined)}
+      {...webProps}
       {...rest}
       {...responder.panHandlers}
     >

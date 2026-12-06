@@ -25,7 +25,7 @@ export default function ScreenDemo() {
   return (
     <Screen testID="screen-screen" edges={null} padding={16}>
       <VStack testID="screen-content" gap="xl">
-        <Text style={styles.label}>What you're looking at</Text>
+        <Text style={styles.label}>What you&apos;re looking at</Text>
         <Card testID="screen-card-overview">
           <Text style={styles.title}>Screen</Text>
           <Text style={styles.body}>

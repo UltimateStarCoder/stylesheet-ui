@@ -1,15 +1,13 @@
 # stylesheet-ui
 
-Copy-paste React Native components for Expo, distributed as source you own.
-
-Plain `StyleSheet.create`. No DSL. No lock-in.
+Add editable React Native components to an existing Expo app. The CLI copies TypeScript source, and the components use React Native’s `StyleSheet.create` and shared theme tokens.
 
 ```sh
 npx stylesheet-ui init
 npx stylesheet-ui add button
 ```
 
-See the [CLI README](packages/cli/README.md) for usage details.
+Follow the [getting started guide](https://stylesheet-ui.dev/getting-started/) or build a [settings screen](https://stylesheet-ui.dev/recipes/settings-screen/) with light, dark, and system appearance controls.
 
 ## What's included
 
@@ -26,6 +24,15 @@ Plus theme tokens (colors light + dark, spacing, radius, typography, shadows) an
 
 Run `npx stylesheet-ui list` to see them in your terminal.
 
+## Inspect components before installing
+
+```sh
+npx stylesheet-ui list --json
+npx stylesheet-ui view select --json
+```
+
+`view` reports the bundled files and peer requirements for each entry in dependency order. It works before `init`. Coding agents can use the same commands and the [Markdown documentation index](https://stylesheet-ui.dev/llms.txt) to plan a change, then run `add --dry-run` in an initialized project to preview it.
+
 ## Repository layout
 
 This is a monorepo. The published package lives in `packages/cli`; everything else exists to develop, document, and showcase it.
@@ -35,11 +42,13 @@ This is a monorepo. The published package lives in `packages/cli`; everything el
 | [packages/cli](packages/cli) | The `stylesheet-ui` CLI published to npm. Owns the component registry. |
 | [packages/ui](packages/ui) | Source of truth for component code and theme tokens. Synced into the CLI registry at build time. |
 | [apps/docs-app](apps/docs-app) | Expo Router showcase app that consumes `@stylesheet-ui/ui` directly. |
-| [apps/docs-site](apps/docs-site) | Astro + Starlight documentation site. Embeds the exported docs-app web build. |
+| [apps/docs-site](apps/docs-site) | Astro + Starlight documentation site, including standalone Markdown pages. |
 
 Component sources live in `packages/ui/src`. Running `npm run registry:sync` copies them into `packages/cli/registry/files` and validates that every hand-authored `<name>.json` manifest declares its imports correctly.
 
 ## Development
+
+CI builds the workspace on Node 22. Use version 22.23.4 or a later 22.x release to match it. The published CLI supports Node 20 and newer.
 
 ```sh
 npm install            # install workspace deps
@@ -48,6 +57,8 @@ npm run cli:dev        # watch-build the CLI
 npm run registry:sync  # sync ui/ -> cli/registry
 npm run typecheck      # typecheck all workspaces
 ```
+
+The optional `dev:mcp` command uses `expo-mcp` 0.3.1 for its updated dependencies. The showcase excludes SDK 58’s older `~0.2.1` recommendation from Expo’s version check. The root override updates `minimatch` only for Expo’s fingerprint generator.
 
 To preview a CLI change end-to-end:
 
@@ -78,4 +89,4 @@ The `prepublishOnly` hook in `packages/cli` runs `sync` then `build`, so either 
 
 ## License
 
-MIT — see [packages/cli/LICENSE](packages/cli/LICENSE).
+[MIT](LICENSE)

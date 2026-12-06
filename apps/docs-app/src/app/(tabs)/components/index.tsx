@@ -23,7 +23,7 @@ const ENTRIES = [
   { name: "Switch",       href: "/components/switch"        as const, blurb: "Themed native switch" },
   { name: "Checkbox",     href: "/components/checkbox"      as const, blurb: "Sizes + label, no SVG dep" },
   { name: "Radio",        href: "/components/radio"         as const, blurb: "RadioGroup + Radio with values" },
-  { name: "Slider",       href: "/components/slider"        as const, blurb: "PanResponder, min/max/step" },
+  { name: "Slider",       href: "/components/slider"        as const, blurb: "Touch and keyboard adjustment" },
   { name: "BottomSheet",  href: "/components/bottom-sheet"  as const, blurb: "Drag-to-dismiss sheet, auto-fit / fixed / snap" },
   { name: "Toast",        href: "/components/toast"         as const, blurb: "Imperative toast.show() singleton" },
   { name: "Spinner",      href: "/components/spinner"       as const, blurb: "Theme-colored ActivityIndicator" },

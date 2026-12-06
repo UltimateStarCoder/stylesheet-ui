@@ -1,4 +1,4 @@
-import { Children, forwardRef, isValidElement, type ReactNode } from "react";
+import { type ComponentRef, Children, forwardRef, isValidElement, type ReactNode } from "react";
 import {
   View,
   type StyleProp,
@@ -40,7 +40,7 @@ const useStyles = createStyles((t) => ({
   },
 }));
 
-export const List = forwardRef<View, ListProps>(function List(
+export const List = forwardRef<ComponentRef<typeof View>, ListProps>(function List(
   { children, surface = "default", divided = true, inset = "lg", style, ...rest },
   ref,
 ) {

@@ -1,4 +1,4 @@
-import { forwardRef } from "react";
+import { type ComponentRef, forwardRef } from "react";
 import {
   Text as RNText,
   type StyleProp,
@@ -50,7 +50,7 @@ const useStyles = createStyles((t) => ({
   warning:     { color: t.colors.warning },
 }));
 
-export const Text = forwardRef<RNText, TextProps>(function Text(
+export const Text = forwardRef<ComponentRef<typeof RNText>, TextProps>(function Text(
   { size = "md", weight = "regular", intent = "default", style, ...rest },
   ref,
 ) {
