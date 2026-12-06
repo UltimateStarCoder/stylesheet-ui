@@ -1,10 +1,7 @@
 import pc from "picocolors";
 
-// Tiny line-by-line diff using LCS. No npm dep, ~50 lines.
-// Output mimics `diff -u`: green `+` lines, red `-` lines, dim context.
-// For our use case (showing what `add` would change in an existing file),
-// this is plenty — we don't need the speed of myers diff or the precision of
-// word-level highlighting.
+// Line-by-line diff using longest common subsequences.
+// Green additions, red removals, and dim context preview the CLI's file updates.
 export function unifiedDiff(
   before: string,
   after: string,
@@ -65,34 +62,58 @@ export function unifiedDiff(
 
 type Op = { kind: "same" | "remove" | "add"; line: string };
 
-// Classic LCS-based diff. O(n*m) — fine for files under a few thousand lines,
-// which every component in this registry is.
+// Each edit follows the longest remaining common subsequence. On a tie,
+// remove first so repeated lines produce the same preview on every run.
 function lcsDiff(a: string[], b: string[]): Op[] {
-  const n = a.length;
-  const m = b.length;
-  const dp: number[][] = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0));
-  for (let i = n - 1; i >= 0; i--) {
-    for (let j = m - 1; j >= 0; j--) {
-      dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+  const ops: Op[] = [];
+  let prefix = 0;
+  while (prefix < a.length && prefix < b.length && a[prefix] === b[prefix]) {
+    ops.push({ kind: "same", line: a[prefix] });
+    prefix++;
+  }
+
+  const rows = a.length - prefix;
+  const columns = b.length - prefix;
+  const bytesPerRow = Math.ceil(columns / 8);
+  const insertions = new Uint8Array(rows * bytesPerRow);
+  const scores = new Uint32Array(columns + 1);
+
+  // Walk bottom-up. Reuse one row of scores and store one bit per remaining
+  // pair of lines to identify insertions during the forward walk.
+  for (let row = rows - 1; row >= 0; row--) {
+    const line = a[prefix + row];
+    const offset = row * bytesPerRow;
+    let diagonal = 0;
+    for (let col = columns - 1; col >= 0; col--) {
+      const below = scores[col];
+      if (line === b[prefix + col]) {
+        scores[col] = diagonal + 1;
+      } else if (scores[col + 1] > below) {
+        scores[col] = scores[col + 1];
+        insertions[offset + Math.floor(col / 8)] |= 1 << (col % 8);
+      }
+      diagonal = below;
     }
   }
-  const ops: Op[] = [];
-  let i = 0;
-  let j = 0;
-  while (i < n && j < m) {
+
+  let i = prefix;
+  let j = prefix;
+  while (i < a.length && j < b.length) {
     if (a[i] === b[j]) {
       ops.push({ kind: "same", line: a[i] });
       i++;
       j++;
-    } else if (dp[i + 1][j] >= dp[i][j + 1]) {
-      ops.push({ kind: "remove", line: a[i] });
-      i++;
     } else {
-      ops.push({ kind: "add", line: b[j] });
-      j++;
+      const col = j - prefix;
+      const byte = insertions[(i - prefix) * bytesPerRow + Math.floor(col / 8)];
+      if (byte & (1 << (col % 8))) {
+        ops.push({ kind: "add", line: b[j++] });
+      } else {
+        ops.push({ kind: "remove", line: a[i++] });
+      }
     }
   }
-  while (i < n) ops.push({ kind: "remove", line: a[i++] });
-  while (j < m) ops.push({ kind: "add", line: b[j++] });
+  while (i < a.length) ops.push({ kind: "remove", line: a[i++] });
+  while (j < b.length) ops.push({ kind: "add", line: b[j++] });
   return ops;
 }

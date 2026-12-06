@@ -4,6 +4,26 @@ import { unifiedDiff } from "./diff";
 
 const stripAnsi = (s: string) => s.replace(/\x1b\[[0-9;]*m/g, "");
 
+test("ambiguous matches keep deletion-first ordering and the earliest equal line", () => {
+  assert.deepEqual(stripAnsi(unifiedDiff("a\nb", "b\na")).split("\n"), [
+    "- a", "  b", "+ a",
+  ]);
+  assert.deepEqual(stripAnsi(unifiedDiff("a", "b\na\na")).split("\n"), [
+    "+ b", "  a", "+ a",
+  ]);
+});
+
+test("retains insertions on either side of a packed trace byte boundary", () => {
+  const middle = Array.from({ length: 6 }, (_, i) => `line ${i}`);
+  const before = ["old", ...middle, "tail", "obsolete"];
+  const after = ["new", ...middle, "insert 1", "insert 2", "tail"];
+  const out = stripAnsi(unifiedDiff(before.join("\n"), after.join("\n"), { contextLines: 12 }));
+  assert.deepEqual(out.split("\n"), [
+    "- old", "+ new", ...middle.map((line) => "  " + line),
+    "+ insert 1", "+ insert 2", "  tail", "- obsolete",
+  ]);
+});
+
 test("collapses leading and trailing context around a mid-file change", () => {
   const before = Array.from({ length: 20 }, (_, i) => `line ${i + 1}`).join("\n");
   const after = before.replace("line 10", "line 10 CHANGED");
