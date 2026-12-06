@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import os from "node:os";
 import path from "node:path";
 import test, { type TestContext } from "node:test";
-import { promisify } from "node:util";
+import { promisify, stripVTControlCharacters } from "node:util";
 import fs from "fs-extra";
 import { DEFAULT_CONFIG } from "../utils/paths";
 
@@ -152,7 +152,8 @@ test("safe updates use the installed bytes and preserve modified and untracked c
   assert.match(dryRun, /would overwrite: .*button\.tsx/);
   assert.match(dryRun, /would preserve .*card\.tsx/);
   assert.match(dryRun, /would preserve .*input\.tsx/);
-  assert.match(cli(cwd, "update", "card", "--diff"), /^- \/\/ This app's edit$/m);
+  const diff = stripVTControlCharacters(cli(cwd, "update", "card", "--diff"));
+  assert.match(diff, /^- \/\/ This app's edit$/m);
   assert.equal(await fs.readFile(lockPath, "utf8"), beforePreview);
   for (const [file, contents] of Object.entries(existingFiles)) {
     assert.equal(await fs.readFile(path.join(cwd, file), "utf8"), contents);
