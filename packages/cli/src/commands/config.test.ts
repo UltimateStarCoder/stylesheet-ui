@@ -187,6 +187,42 @@ test("safe updates use the installed bytes and preserve modified and untracked c
   assert.equal((await fs.readJson(lockPath) as InstallLock).files[card].sha256, hash(latestCard));
 });
 
+test("a Windows checkout previews and safely installs updates from an LF baseline", async (t) => {
+  const cwd = await scratch(t);
+  cli(cwd, "init", "--yes");
+  cli(cwd, "add", "button", "--yes");
+  const button = "src/components/ui/button.tsx";
+  const file = path.join(cwd, button);
+  const lockPath = path.join(cwd, "stylesheet-ui.lock.json");
+  const latest = (await fs.readFile(file, "utf8")).replaceAll("\r\n", "\n");
+  const crlf = (text: string) => text.replaceAll("\n", "\r\n");
+  const lock: InstallLock = await fs.readJson(lockPath);
+  lock.files[button].sha256 = hash(latest);
+  await fs.writeJson(lockPath, lock);
+  const before = await fs.readFile(lockPath);
+  await fs.writeFile(file, crlf(latest));
+  assert.match(cli(cwd, "update", "button", "--diff"), /unchanged: .*button\.tsx/);
+  cli(cwd, "update", "button", "--yes");
+  assert.deepEqual(await fs.readFile(lockPath), before);
+
+  const previous = "// from an older release\n" + latest;
+  lock.files[button] = { sha256: hash(previous), registryVersion: "0.0.1" };
+  await fs.writeJson(lockPath, lock);
+  await fs.writeFile(file, crlf(previous));
+  const preview = stripVTControlCharacters(cli(cwd, "update", "button", "--diff"));
+  assert.deepEqual(preview.split("\n").filter((line) => /^[+-] /.test(line)), ["- // from an older release"]);
+  assert.match(cli(cwd, "update", "button", "--yes", "--dry-run"), /would overwrite: .*button\.tsx/);
+  assert.equal(await fs.readFile(file, "utf8"), crlf(previous));
+  cli(cwd, "update", "button", "--yes");
+  assert.equal(await fs.readFile(file, "utf8"), crlf(latest));
+  assert.equal((await fs.readJson(lockPath) as InstallLock).files[button].sha256, hash(crlf(latest)));
+
+  const customized = crlf("// app customization\n" + latest);
+  await fs.writeFile(file, customized);
+  assert.match(cli(cwd, "update", "button", "--yes"), /preserved .*button\.tsx/);
+  assert.equal(await fs.readFile(file, "utf8"), customized);
+});
+
 test("a failed install records earlier writes so retry can continue safely", async (t) => {
   const cwd = await scratch(t);
   cli(cwd, "init", "--yes");

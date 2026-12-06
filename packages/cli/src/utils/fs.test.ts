@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import os from "node:os";
 import path from "node:path";
 import fs from "fs-extra";
@@ -82,6 +83,39 @@ test("--yes preserves a locally-modified file", async () => {
 
   assert.equal(result, "preserved");
   assert.equal(await fs.readFile(to, "utf8"), "my local edits");
+});
+
+test("an LF checkout can update from a recorded CRLF baseline", async (t) => {
+  const dir = await scratch();
+  t.after(() => fs.remove(dir));
+  const from = path.join(dir, "source.ts");
+  const to = path.join(dir, "dest.ts");
+  await fs.writeFile(from, "new\r\nend\r\n");
+  await fs.writeFile(to, "old\nend\n");
+  const baselineHash = createHash("sha256").update("old\r\nend\r\n").digest("hex");
+  assert.equal(await copyFileSafely(from, to, { yes: true, silent: true, baselineHash }), "overwritten");
+  assert.equal(await fs.readFile(to, "utf8"), "new\nend\n");
+});
+
+test("mixed endings and non-text files are compared byte for byte", async (t) => {
+  const dir = await scratch();
+  t.after(() => fs.remove(dir));
+  for (const [name, original, local] of [
+    ["mixed.ts", "old\nlast\n", "old\r\nlast\n"],
+    ["bare-cr.ts", "ol\rd\n", "ol\rd\r\n"],
+    ["image.bin", "old\n", "old\r\n"],
+    ["invalid.ts", "\xff\n", "\xff\r\n"],
+    ["nul.ts", "\0\n", "\0\r\n"],
+  ]) {
+    const from = path.join(dir, "source");
+    const to = path.join(dir, name);
+    const localBytes = Buffer.from(local, "latin1");
+    const baselineHash = createHash("sha256").update(Buffer.from(original, "latin1")).digest("hex");
+    await fs.writeFile(from, "new\n");
+    await fs.writeFile(to, localBytes);
+    assert.equal(await copyFileSafely(from, to, { yes: true, silent: true, baselineHash }), "preserved", name);
+    assert.deepEqual(await fs.readFile(to), localBytes, name);
+  }
 });
 
 test("--dry-run reports intent without writing", async () => {

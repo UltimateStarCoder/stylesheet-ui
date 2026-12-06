@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { isUtf8 } from "node:buffer";
 import path from "node:path";
 import fs from "fs-extra";
 import prompts from "prompts";
@@ -6,6 +7,7 @@ import pc from "picocolors";
 import writeFileAtomic from "write-file-atomic";
 import { logger } from "./logger";
 import { unifiedDiff } from "./diff";
+import { shouldRewrite } from "./rewrite";
 
 export type CopyOptions = {
   skipIfExists?: boolean;
@@ -33,8 +35,31 @@ export type CopyResult =
   | "would-preserve"
   | "diffed";
 
-function sha256(bytes: Buffer): string {
+function sha256(bytes: Buffer | string): string {
   return createHash("sha256").update(bytes).digest("hex");
+}
+
+type TextLines = { lf: string; ending: "\n" | "\r\n" };
+
+// Only infer a checkout convention from uniform UTF-8 text. Lone CR and
+// mixed line endings can be intentional, so keep their bytewise behavior.
+function textLines(bytes: Buffer): TextLines | undefined {
+  if (!bytes.includes(10) || bytes.includes(0) || !isUtf8(bytes)) return;
+  const text = bytes.toString("utf8");
+  if (!text.includes("\r")) return { lf: text, ending: "\n" };
+  if (/\r(?!\n)|(?<!\r)\n/.test(text)) return;
+  return { lf: text.replaceAll("\r\n", "\n"), ending: "\r\n" };
+}
+
+function withEnding(lf: string, ending: TextLines["ending"]): string {
+  return ending === "\n" ? lf : lf.replaceAll("\n", "\r\n");
+}
+
+function matchesRecordedBytes(bytes: Buffer, hash: string, lines?: TextLines): boolean {
+  if (sha256(bytes) === hash) return true;
+  // Lockfiles record the installed bytes. Git may have checked out that
+  // exact version with the other line ending since the baseline was saved.
+  return !!lines && sha256(withEnding(lines.lf, lines.ending === "\n" ? "\r\n" : "\n")) === hash;
 }
 
 async function readExisting(file: string): Promise<Buffer | undefined> {
@@ -49,7 +74,13 @@ async function readExisting(file: string): Promise<Buffer | undefined> {
 export async function copyFileSafely(from: string, to: string, options: CopyOptions = {}): Promise<CopyResult> {
   const current = await readExisting(to);
   const source = await fs.readFile(from);
-  const proposed = options.transform ? Buffer.from(options.transform(source.toString("utf8"))) : source;
+  const registry = options.transform ? Buffer.from(options.transform(source.toString("utf8"))) : source;
+  const textFile = shouldRewrite(to) || /\.(?:txt|mdx?|json|css)$/i.test(to);
+  const existingLines = current && textFile ? textLines(current) : undefined;
+  const registryLines = existingLines && textLines(registry);
+  const proposed = existingLines && registryLines && existingLines.ending !== registryLines.ending
+    ? Buffer.from(withEnding(registryLines.lf, existingLines.ending))
+    : registry;
   const identical = current?.equals(proposed);
 
   if (options.diff) {
@@ -64,13 +95,18 @@ export async function copyFileSafely(from: string, to: string, options: CopyOpti
     if (!options.silent) {
       console.log("");
       console.log(pc.bold(to));
-      console.log(unifiedDiff(current.toString("utf8"), proposed.toString("utf8")));
+      const diff = existingLines && registryLines
+        ? unifiedDiff(existingLines.lf, registryLines.lf)
+        : unifiedDiff(current.toString("utf8"), proposed.toString("utf8"));
+      console.log(diff);
     }
     return "diffed";
   }
 
+  const matchesBaseline = current && options.baselineHash &&
+    matchesRecordedBytes(current, options.baselineHash, existingLines);
   if (current && (identical || options.skipIfExists)) {
-    if (identical && !options.dryRun) options.recordBaseline?.(sha256(proposed));
+    if (identical && !options.dryRun && !matchesBaseline) options.recordBaseline?.(sha256(proposed));
     if (!options.silent) {
       if (options.dryRun) logger.dim(`would skip: ${to}`);
       else logger.skipped(to);
@@ -78,7 +114,6 @@ export async function copyFileSafely(from: string, to: string, options: CopyOpti
     return options.dryRun ? "would-skip" : "skipped";
   }
 
-  const matchesBaseline = current && options.baselineHash === sha256(current);
   const preserve = current && options.yes && !options.force && !matchesBaseline;
   if (options.dryRun) {
     if (!current) {
