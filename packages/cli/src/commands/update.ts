@@ -5,6 +5,7 @@ import { destinationRoot, readConfig } from "../utils/paths";
 import { listAllEntries, resolveInstallPlan } from "../registry";
 import { applyRegistryEntries, warnPeerDependencies } from "./add";
 import type { RegistryEntry, StylesheetUiConfig } from "../registry/schema";
+import { withProjectLock } from "../utils/install-state";
 
 export type UpdateOptions = {
   yes?: boolean;
@@ -19,14 +20,18 @@ export type UpdateOptions = {
  *
  * With no arguments, refreshes every component whose files are present on
  * disk. With arguments, refreshes only the named components. Overwrite
- * semantics match `add`: `--yes` keeps differing files and `--force`
- * overwrites them.
+ * semantics match `add`: `--yes` refreshes tracked, unmodified files and
+ * `--force` allows overwriting modified files.
  */
 export async function updateCommand(
   components: string[],
   opts: UpdateOptions = {},
 ): Promise<void> {
   const cwd = process.cwd();
+  await withProjectLock(cwd, !!(opts.dryRun || opts.diff), () => updateComponents(components, opts, cwd));
+}
+
+async function updateComponents(components: string[], opts: UpdateOptions, cwd: string): Promise<void> {
   const config = await readConfig(cwd);
 
   const targets =

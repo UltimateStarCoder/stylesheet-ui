@@ -1,32 +1,27 @@
-import fs from "fs-extra";
+import { createHash } from "node:crypto";
 import path from "node:path";
+import fs from "fs-extra";
 import prompts from "prompts";
 import pc from "picocolors";
+import writeFileAtomic from "write-file-atomic";
 import { logger } from "./logger";
 import { unifiedDiff } from "./diff";
 
 export type CopyOptions = {
   skipIfExists?: boolean;
-  /**
-   * `--yes`: skip prompts and keep files that differ from the proposed source.
-   */
+  /** Skip prompts and refresh existing files only when their recorded baseline matches. */
   yes?: boolean;
-  /** `--force`: overwrite unconditionally, including locally-modified files. */
+  /** Overwrite even files with local edits. */
   force?: boolean;
   transform?: (content: string) => string;
-  /** Suppress per-file log output (used by the transitive-dep rollup). */
+  baselineHash?: string;
+  recordBaseline?: (sha256: string) => void;
+  /** Suppress per-file log output for the transitive-dependency summary. */
   silent?: boolean;
-  /** Print intent without touching the filesystem. */
   dryRun?: boolean;
-  /**
-   * When the target exists, print a unified diff between current and proposed
-   * content instead of writing. Implies a no-op — the diff is the output.
-   */
   diff?: boolean;
 };
 
-// `preserved` / `would-preserve`: target differs from the proposed source and the user
-// has not passed --force, so the existing file stays put.
 export type CopyResult =
   | "added"
   | "skipped"
@@ -38,142 +33,88 @@ export type CopyResult =
   | "would-preserve"
   | "diffed";
 
-// Copy a single registry file into the consumer's project.
-//
-// Overwrite policy, in order of precedence:
-//   skipIfExists    never overwrites; used for transitive deps already on disk
-//   --force         overwrites unconditionally
-//   --yes           preserves files that differ from the proposed source
-//   (no flags)      prompts interactively
-export async function copyFileSafely(
-  from: string,
-  to: string,
-  options: CopyOptions = {},
-): Promise<CopyResult> {
-  const exists = await fs.pathExists(to);
+function sha256(bytes: Buffer): string {
+  return createHash("sha256").update(bytes).digest("hex");
+}
 
-  const readProposed = async (): Promise<string> => {
-    const raw = await fs.readFile(from, "utf8");
-    return options.transform ? options.transform(raw) : raw;
-  };
+async function readExisting(file: string): Promise<Buffer | undefined> {
+  try {
+    return await fs.readFile(file);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
+    throw error;
+  }
+}
 
-  // --diff mode: print the diff (or note that the file would be new) and
-  // return without writing. Diff implies a "preview" — same vibe as dry-run
-  // but with content awareness for files that already exist.
+export async function copyFileSafely(from: string, to: string, options: CopyOptions = {}): Promise<CopyResult> {
+  const current = await readExisting(to);
+  const source = await fs.readFile(from);
+  const proposed = options.transform ? Buffer.from(options.transform(source.toString("utf8"))) : source;
+  const identical = current?.equals(proposed);
+
   if (options.diff) {
-    if (!exists) {
+    if (!current) {
       if (!options.silent) logger.dim(`new file: ${to}`);
       return "would-add";
     }
-    const current = await fs.readFile(to, "utf8");
-    const proposed = await readProposed();
-    if (current === proposed) {
+    if (identical) {
       if (!options.silent) logger.dim(`unchanged: ${to}`);
       return "would-skip";
     }
     if (!options.silent) {
       console.log("");
       console.log(pc.bold(to));
-      console.log(unifiedDiff(current, proposed));
+      console.log(unifiedDiff(current.toString("utf8"), proposed.toString("utf8")));
     }
     return "diffed";
   }
 
-  // --dry-run mode: log the intent without writing.
-  if (options.dryRun) {
-    if (exists) {
-      if (options.skipIfExists) {
-        if (!options.silent) logger.dim(`would skip: ${to}`);
-        return "would-skip";
-      }
-      if (options.force) {
-        if (!options.silent) logger.dim(`would overwrite (forced): ${to}`);
-        return "would-overwrite";
-      }
-      if (options.yes) {
-        const differs = await differsFromProposed(to, await readProposed());
-        if (differs) {
-          if (!options.silent) logger.dim(`would preserve (differs from registry): ${to}`);
-          return "would-preserve";
-        }
-        if (!options.silent) logger.dim(`would overwrite: ${to}`);
-        return "would-overwrite";
-      }
-      if (!options.silent) logger.dim(`would prompt to overwrite: ${to}`);
-      return "would-overwrite";
+  if (current && (identical || options.skipIfExists)) {
+    if (identical && !options.dryRun) options.recordBaseline?.(sha256(proposed));
+    if (!options.silent) {
+      if (options.dryRun) logger.dim(`would skip: ${to}`);
+      else logger.skipped(to);
     }
-    if (!options.silent) logger.dim(`would write: ${to}`);
-    return "would-add";
+    return options.dryRun ? "would-skip" : "skipped";
+  }
+
+  const matchesBaseline = current && options.baselineHash === sha256(current);
+  const preserve = current && options.yes && !options.force && !matchesBaseline;
+  if (options.dryRun) {
+    if (!current) {
+      if (!options.silent) logger.dim(`would write: ${to}`);
+      return "would-add";
+    }
+    if (preserve) {
+      if (!options.silent) logger.dim(`would preserve (modified or untracked): ${to}`);
+      return "would-preserve";
+    }
+    const action = options.force || options.yes ? "overwrite" : "prompt to overwrite";
+    if (!options.silent) logger.dim(`would ${action}: ${to}`);
+    return "would-overwrite";
+  }
+
+  if (preserve) {
+    if (!options.silent) logger.warn(`preserved (modified or untracked): ${to}. Use --diff to review the changes.`);
+    return "preserved";
+  }
+
+  if (current && !options.force && !options.yes) {
+    const { confirm } = await prompts({
+      type: "confirm",
+      name: "confirm",
+      message: `${to} differs from the registry. Overwrite?`,
+      initial: false,
+    });
+    if (!confirm || !(await readExisting(to))?.equals(current)) {
+      if (!options.silent) logger.skipped(to + " (kept existing file)");
+      return "preserved";
+    }
   }
 
   await fs.ensureDir(path.dirname(to));
-
-  if (exists) {
-    if (options.skipIfExists) {
-      if (!options.silent) logger.skipped(to);
-      return "skipped";
-    }
-
-    if (!options.force) {
-      const proposed = await readProposed();
-      const differs = await differsFromProposed(to, proposed);
-
-      if (options.yes) {
-        if (differs) {
-          if (!options.silent) logger.warn(`preserved (differs from registry): ${to}. Use --diff to review the changes.`);
-          return "preserved";
-        }
-        await fs.writeFile(to, proposed, "utf8");
-        if (!options.silent) logger.added(to + " (overwritten)");
-        return "overwritten";
-      }
-
-      const message = differs
-        ? `${to} differs from the registry. Overwrite?`
-        : `${to} already exists. Overwrite?`;
-      const { confirm } = await prompts({
-        type: "confirm",
-        name: "confirm",
-        message,
-        initial: false,
-      });
-      if (!confirm) {
-        if (!options.silent) {
-          if (differs) logger.skipped(to + " (kept existing file)");
-          else logger.skipped(to);
-        }
-        return differs ? "preserved" : "skipped";
-      }
-      await fs.writeFile(to, proposed, "utf8");
-      if (!options.silent) logger.added(to + " (overwritten)");
-      return "overwritten";
-    }
-
-    await writeWithOptionalTransform(from, to, options.transform);
-    if (!options.silent) logger.added(to + " (overwritten)");
-    return "overwritten";
-  }
-
-  await writeWithOptionalTransform(from, to, options.transform);
-  if (!options.silent) logger.added(to);
-  return "added";
-}
-
-// User edits and older copies can both differ from the bundled source.
-async function differsFromProposed(target: string, proposed: string): Promise<boolean> {
-  const current = await fs.readFile(target, "utf8");
-  return current !== proposed;
-}
-
-async function writeWithOptionalTransform(
-  from: string,
-  to: string,
-  transform?: (content: string) => string,
-): Promise<void> {
-  if (transform) {
-    const content = await fs.readFile(from, "utf8");
-    await fs.writeFile(to, transform(content), "utf8");
-    return;
-  }
-  await fs.copy(from, to, { overwrite: true });
+  await writeFileAtomic(to, proposed);
+  options.recordBaseline?.(sha256(proposed));
+  if (!options.silent) logger.added(current ? to + " (overwritten)" : to);
+  return current ? "overwritten" : "added";
 }

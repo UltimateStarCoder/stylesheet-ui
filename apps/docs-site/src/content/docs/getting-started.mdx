@@ -111,11 +111,13 @@ Use `list --json` to read the catalog in a script. `view select --json` includes
 
 Flags on `add` and `update`:
 
-- `-y, --yes` keeps existing files that differ from the bundled source, including older copies
+- `-y, --yes` refreshes unmodified tracked files and preserves other existing files
 - `-f, --force` — overwrite even files with local edits
 - `-d, --dry-run` — preview what would change
 - `--diff` — unified diff vs. the registry version
 - `-v, --verbose` — one line per file copied
+
+Commit `stylesheet-ui.lock.json` alongside the copied components. It records the source that the CLI wrote so that `update --yes` can refresh unchanged copies. When an older install has no checksum, the CLI records exact matches and preserves other files for review.
 
 ## Config file
 

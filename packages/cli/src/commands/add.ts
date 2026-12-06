@@ -3,6 +3,7 @@ import fs from "fs-extra";
 import semver from "semver";
 import { logger } from "../utils/logger";
 import { copyFileSafely, type CopyResult } from "../utils/fs";
+import { readInstallState, withProjectLock } from "../utils/install-state";
 import { destinationRoot, readConfig } from "../utils/paths";
 import { rewriteImports, shouldRewrite } from "../utils/rewrite";
 import { getRegistryFilesRoot, resolveInstallPlan } from "../registry";
@@ -23,6 +24,10 @@ export async function addCommand(
   // commander's required variadic `<components...>` guarantees ≥1 name, so no
   // empty-input guard is needed here.
   const cwd = process.cwd();
+  await withProjectLock(cwd, !!(opts.dryRun || opts.diff), () => addComponents(components, opts, cwd));
+}
+
+async function addComponents(components: string[], opts: AddOptions, cwd: string): Promise<void> {
   const config = await readConfig(cwd);
 
   const plan = await resolveInstallPlan(components, config.preset);
@@ -59,7 +64,7 @@ export async function addCommand(
 export type ApplyOptions = {
   /** Names the user typed on the CLI; everything else is a transitive dep. */
   requested?: Set<string>;
-  /** Skip prompts and keep files that differ from the bundled source. */
+  /** Skip prompts and refresh existing files only when their recorded baseline matches. */
   yes?: boolean;
   /** Overwrite even files with local edits. */
   force?: boolean;
@@ -78,47 +83,47 @@ export async function applyRegistryEntries(
   config: StylesheetUiConfig,
   cwd: string,
   options: ApplyOptions,
+  installState?: Awaited<ReturnType<typeof readInstallState>>,
 ): Promise<void> {
   const filesRoot = getRegistryFilesRoot();
+  const state = options.diff ? undefined : installState ?? await readInstallState(cwd);
   let depSkipCount = 0;
   let depAddCount = 0;
 
-  for (const entry of entries) {
-    const isRequested = options.requested ? options.requested.has(entry.name) : true;
+  try {
+    for (const entry of entries) {
+      const isTransitiveDep = !!options.requested && !options.requested.has(entry.name);
+      // A dependency added by a targeted command keeps existing local files.
+      const skipIfExists = options.skipIfExists || isTransitiveDep;
+      const destRoot = destinationRoot(config, entry.type, cwd);
+      for (const file of entry.files) {
+        const from = path.join(filesRoot, file.from);
+        const to = path.join(destRoot, file.to);
+        const transform = shouldRewrite(file.to)
+          ? (content: string) => rewriteImports(content, config.aliases)
+          : undefined;
 
-    // Transitive deps that already exist always keep their on-disk version;
-    // only entries the user explicitly named are eligible for overwrite.
-    let fileOpts: { yes?: boolean; force?: boolean; skipIfExists?: boolean };
-    if (options.skipIfExists || (options.requested && !isRequested)) {
-      fileOpts = { skipIfExists: true };
-    } else {
-      fileOpts = { yes: options.yes, force: options.force };
-    }
+        const result = await copyFileSafely(from, to, {
+          skipIfExists,
+          yes: options.yes,
+          force: options.force,
+          transform,
+          silent: isTransitiveDep && !options.verbose,
+          dryRun: options.dryRun,
+          diff: options.diff,
+          baselineHash: state?.hashFor(to),
+          recordBaseline: state ? (hash) => state.record(to, hash) : undefined,
+        });
 
-    const destRoot = destinationRoot(config, entry.type, cwd);
-    for (const file of entry.files) {
-      const from = path.join(filesRoot, file.from);
-      const to = path.join(destRoot, file.to);
-      const transform = shouldRewrite(file.to)
-        ? (content: string) => rewriteImports(content, config.aliases)
-        : undefined;
-
-      const isTransitiveDep = options.requested ? !isRequested : false;
-      const silent = isTransitiveDep && !options.verbose;
-
-      const result = await copyFileSafely(from, to, {
-        ...fileOpts,
-        transform,
-        silent,
-        dryRun: options.dryRun,
-        diff: options.diff,
-      });
-
-      if (isTransitiveDep) {
-        if (isSkipResult(result)) depSkipCount++;
-        else if (isAddResult(result)) depAddCount++;
+        if (isTransitiveDep) {
+          if (isSkipResult(result)) depSkipCount++;
+          else if (isAddResult(result)) depAddCount++;
+        }
       }
     }
+  } finally {
+    // Keep baselines for successful copies even if a later file fails.
+    await state?.save();
   }
 
   // The diff output already shows every changed line, so the rollup is noise.

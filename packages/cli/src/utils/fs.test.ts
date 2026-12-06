@@ -50,7 +50,7 @@ test("--force overwrites unconditionally", async () => {
   assert.equal(await fs.readFile(to, "utf8"), "fresh");
 });
 
-test("--yes overwrites a pristine file", async () => {
+test("--yes records an identical file without rewriting it", async () => {
   const dir = await scratch();
   const from = path.join(dir, "source.txt");
   const to = path.join(dir, "dest.txt");
@@ -58,9 +58,17 @@ test("--yes overwrites a pristine file", async () => {
   await fs.writeFile(from, "pristine", "utf8");
   await fs.writeFile(to, "pristine", "utf8");
 
-  const result = await copyFileSafely(from, to, { yes: true, silent: true });
+  const original = await fs.stat(to);
+  const baselines: string[] = [];
+  const result = await copyFileSafely(from, to, {
+    yes: true,
+    silent: true,
+    recordBaseline: (sha256) => baselines.push(sha256),
+  });
 
-  assert.equal(result, "overwritten");
+  assert.equal(result, "skipped");
+  assert.equal((await fs.stat(to)).mtimeMs, original.mtimeMs);
+  assert.equal(baselines.length, 1);
 });
 
 test("--yes preserves a locally-modified file", async () => {

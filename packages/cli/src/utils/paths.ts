@@ -2,6 +2,7 @@ import fs from "fs-extra";
 import path from "node:path";
 import semver from "semver";
 import pc from "picocolors";
+import writeFileAtomic from "write-file-atomic";
 import type { RegistryType, StylesheetUiConfig } from "../registry/schema";
 import { TYPE_TO_PATH_KEY } from "../registry/schema";
 import { logger } from "./logger";
@@ -55,7 +56,7 @@ export async function writeConfig(
   // Always stamp the current CLI version on write — even if the caller
   // didn't set it — so future loads have something to compare against.
   const stamped: StylesheetUiConfig = { ...config, version: CLI_VERSION };
-  await fs.writeJson(getConfigPath(cwd), stamped, { spaces: 2 });
+  await writeFileAtomic(getConfigPath(cwd), JSON.stringify(stamped, null, 2) + "\n");
 }
 
 export function destinationRoot(

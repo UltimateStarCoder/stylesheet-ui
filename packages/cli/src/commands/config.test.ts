@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import os from "node:os";
 import path from "node:path";
 import test, { type TestContext } from "node:test";
+import { promisify } from "node:util";
 import fs from "fs-extra";
 import { DEFAULT_CONFIG } from "../utils/paths";
 
@@ -12,12 +14,25 @@ async function scratch(t: TestContext): Promise<string> {
   return cwd;
 }
 
-function cli(cwd: string, ...args: string[]): string {
+function cliArgs(args: string[]): string[] {
   const entry = path.resolve(__dirname, "../index.ts");
-  return execFileSync(process.execPath, ["--import", require.resolve("tsx"), entry, ...args], {
+  return ["--import", require.resolve("tsx"), entry, ...args];
+}
+
+function cli(cwd: string, ...args: string[]): string {
+  return execFileSync(process.execPath, cliArgs(args), {
     cwd,
     encoding: "utf8",
   });
+}
+
+type InstallLock = {
+  lockfileVersion: number;
+  files: Record<string, { sha256: string; registryVersion: string }>;
+};
+
+function hash(contents: Buffer | string): string {
+  return createHash("sha256").update(contents).digest("hex");
 }
 
 test("a selected preset supplies colors for diff, add and update", async (t) => {
@@ -97,4 +112,120 @@ test("view resolves dependencies and peers before init without writing files", a
   assert.match(cli(cwd, "view", "select"), /Peer dependency: react-native-gesture-handler@>=3\.0\.0/);
   assert.throws(() => cli(cwd, "view", "unknown-entry", "--json"), /Unknown registry entry/);
   assert.deepEqual(await fs.readdir(cwd), []);
+});
+
+test("safe updates use the installed bytes and preserve modified and untracked copies", async (t) => {
+  const cwd = await scratch(t);
+  const paths = { components: "src/widgets", theme: "src/theme", utils: "src/utils" };
+  const aliases = { ...DEFAULT_CONFIG.aliases, components: "$widgets", utils: "$tools" };
+  await fs.writeJson(path.join(cwd, "stylesheet-ui.json"), { paths, aliases });
+  cli(cwd, "init", "--yes");
+  cli(cwd, "add", "button", "card", "input", "--yes");
+
+  const lockPath = path.join(cwd, "stylesheet-ui.lock.json");
+  const lock: InstallLock = await fs.readJson(lockPath);
+  const button = "src/widgets/button.tsx";
+  const card = "src/widgets/card.tsx";
+  const input = "src/widgets/input.tsx";
+  const latestButton = await fs.readFile(path.join(cwd, button), "utf8");
+  const latestCard = await fs.readFile(path.join(cwd, card), "utf8");
+  assert.equal(lock.lockfileVersion, 1);
+  assert.match(latestButton, /from "\$tools\//);
+  assert.equal(lock.files[button].sha256, hash(latestButton));
+  assert.equal(lock.files["src/theme/colors.ts"].sha256, hash(await fs.readFile(path.join(cwd, "src/theme/colors.ts"))));
+
+  const oldButton = latestButton + "\n// From an older registry release\n";
+  const oldCard = latestCard + "\n// From an older registry release\n";
+  const editedCard = oldCard + "\n// This app's edit\n";
+  const oldInput = "// An existing copy with no baseline\n";
+  const existingFiles = { [button]: oldButton, [card]: editedCard, [input]: oldInput };
+  lock.files[button] = { sha256: hash(oldButton), registryVersion: "0.0.1" };
+  lock.files[card] = { sha256: hash(oldCard), registryVersion: "0.0.1" };
+  delete lock.files[input];
+  await fs.writeJson(lockPath, lock);
+  for (const [file, contents] of Object.entries(existingFiles)) {
+    await fs.writeFile(path.join(cwd, file), contents);
+  }
+
+  const beforePreview = await fs.readFile(lockPath, "utf8");
+  const dryRun = cli(cwd, "update", "button", "card", "input", "--yes", "--dry-run");
+  assert.match(dryRun, /would overwrite: .*button\.tsx/);
+  assert.match(dryRun, /would preserve .*card\.tsx/);
+  assert.match(dryRun, /would preserve .*input\.tsx/);
+  assert.match(cli(cwd, "update", "card", "--diff"), /^- \/\/ This app's edit$/m);
+  assert.equal(await fs.readFile(lockPath, "utf8"), beforePreview);
+  for (const [file, contents] of Object.entries(existingFiles)) {
+    assert.equal(await fs.readFile(path.join(cwd, file), "utf8"), contents);
+  }
+
+  cli(cwd, "update", "button", "card", "input", "--yes");
+  const updated: InstallLock = await fs.readJson(lockPath);
+  assert.equal(await fs.readFile(path.join(cwd, button), "utf8"), latestButton);
+  assert.equal(updated.files[button].sha256, hash(latestButton));
+  assert.equal(updated.files[button].registryVersion, DEFAULT_CONFIG.version);
+  assert.equal(await fs.readFile(path.join(cwd, card), "utf8"), editedCard);
+  assert.deepEqual(updated.files[card], lock.files[card]);
+  assert.equal(await fs.readFile(path.join(cwd, input), "utf8"), oldInput);
+  assert.equal(updated.files[input], undefined);
+
+  cli(cwd, "update", "card", "--force");
+  assert.equal(await fs.readFile(path.join(cwd, card), "utf8"), latestCard);
+  assert.equal((await fs.readJson(lockPath) as InstallLock).files[card].sha256, hash(latestCard));
+});
+
+test("a failed install records earlier writes so retry can continue safely", async (t) => {
+  const cwd = await scratch(t);
+  cli(cwd, "init", "--yes");
+  const components = DEFAULT_CONFIG.paths.components;
+  const button = path.posix.join(components, "button.tsx");
+  const card = path.posix.join(components, "card.tsx");
+  const lockPath = path.join(cwd, "stylesheet-ui.lock.json");
+  await fs.ensureDir(path.join(cwd, card));
+
+  assert.throws(() => cli(cwd, "add", "button", "card", "--yes"), /EISDIR|EPERM|EACCES/);
+  const partial: InstallLock = await fs.readJson(lockPath);
+  assert.equal(partial.files[button].sha256, hash(await fs.readFile(path.join(cwd, button))));
+  assert.equal(partial.files[card], undefined);
+  await fs.remove(path.join(cwd, card));
+
+  cli(cwd, "add", "button", "card", "--yes");
+  const complete: InstallLock = await fs.readJson(lockPath);
+  assert.deepEqual(complete.files[button], partial.files[button]);
+  assert.equal(complete.files[card].sha256, hash(await fs.readFile(path.join(cwd, card))));
+});
+
+test("concurrent adds retain both baselines", async (t) => {
+  const cwd = await scratch(t);
+  cli(cwd, "init", "--yes");
+  const exec = promisify(execFile);
+  await Promise.all(["button", "card"].map((name) =>
+    exec(process.execPath, cliArgs(["add", name, "--yes"]), { cwd }),
+  ));
+
+  const lock: InstallLock = await fs.readJson(path.join(cwd, "stylesheet-ui.lock.json"));
+  for (const name of ["button", "card"]) {
+    const file = path.posix.join(DEFAULT_CONFIG.paths.components, `${name}.tsx`);
+    assert.equal(lock.files[file].sha256, hash(await fs.readFile(path.join(cwd, file))));
+  }
+});
+
+test("existing identical files are adopted but invalid lockfiles block writes", async (t) => {
+  const cwd = await scratch(t);
+  cli(cwd, "init", "--yes");
+  cli(cwd, "add", "button", "--yes");
+  const lockPath = path.join(cwd, "stylesheet-ui.lock.json");
+  const button = path.posix.join(DEFAULT_CONFIG.paths.components, "button.tsx");
+  const card = path.join(cwd, DEFAULT_CONFIG.paths.components, "card.tsx");
+  const original = await fs.readFile(path.join(cwd, button));
+  await fs.remove(lockPath);
+
+  cli(cwd, "update", "button", "--yes");
+  const adopted: InstallLock = await fs.readJson(lockPath);
+  assert.equal(adopted.files[button].sha256, hash(original));
+  const invalid = '{"lockfileVersion":2,"files":{}}\n';
+  await fs.writeFile(lockPath, invalid);
+
+  assert.throws(() => cli(cwd, "add", "card", "--yes"), /Cannot read stylesheet-ui\.lock\.json/);
+  assert.equal(await fs.readFile(lockPath, "utf8"), invalid);
+  assert.equal(await fs.pathExists(card), false);
 });

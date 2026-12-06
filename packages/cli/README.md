@@ -203,14 +203,23 @@ Flags on `init`:
 Flags on `add` and `update`:
 
 ```sh
--y, --yes         # skip prompts and keep files that differ from the bundled source
+-y, --yes         # refresh unmodified tracked files and preserve other existing files
 -f, --force       # overwrite even files with local edits
 -d, --dry-run     # preview what would change without writing
     --diff        # show a unified diff vs the registry version
 -v, --verbose     # print one line per file copied
 ```
 
-An older, untouched copy can still differ from the current registry. Use `update --diff` to review changes before merging them or replacing the file.
+### Updating copied files
+
+Commit `stylesheet-ui.lock.json` with the files the CLI copies. The lockfile records the CLI version and SHA-256 checksum of the exact source written to each path, including your import aliases.
+
+```sh
+npx stylesheet-ui update --diff
+npx stylesheet-ui update --yes
+```
+
+`update --yes` refreshes files that still match their recorded checksum and preserves files with edits. If you started on an older CLI, an exact match for the current registry is recorded on the first write-capable run. Other existing files stay in place for review. Use `update <name> --diff` to compare them before merging by hand or explicitly replacing them with `--force`. Both previews leave the files and lockfile untouched.
 
 ## Versioning
 

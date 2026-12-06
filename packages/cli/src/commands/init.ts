@@ -7,6 +7,7 @@ import { DEFAULT_CONFIG, getConfigPath, readConfig, writeConfig } from "../utils
 import { THEME_PRESETS, type ThemePreset } from "../registry/schema";
 import { applyRegistryEntries } from "./add";
 import { parsePreset, resolveInstallPlan } from "../registry";
+import { readInstallState, withProjectLock } from "../utils/install-state";
 
 const PRESET_DESCRIPTIONS: Record<ThemePreset, string> = {
   mono:   "Black / white accent (default)",
@@ -20,6 +21,10 @@ export type InitOptions = { yes?: boolean; preset?: string };
 
 export async function initCommand(opts: InitOptions = {}): Promise<void> {
   const cwd = process.cwd();
+  await withProjectLock(cwd, false, () => initialize(opts, cwd));
+}
+
+async function initialize(opts: InitOptions, cwd: string): Promise<void> {
   const configPath = getConfigPath(cwd);
   let config = DEFAULT_CONFIG;
 
@@ -109,12 +114,13 @@ export async function initCommand(opts: InitOptions = {}): Promise<void> {
   }
 
   config = { ...config, preset };
+  const installState = await readInstallState(cwd);
+  const plan = await resolveInstallPlan(["theme", "utils"], preset);
   await writeConfig(config, cwd);
   logger.success(`Wrote ${path.basename(configPath)}.`);
 
   logger.step(`Installing foundation (theme: ${pc.cyan(preset ?? "custom")} + utils)...`);
-  const plan = await resolveInstallPlan(["theme", "utils"], preset);
-  await applyRegistryEntries(plan, config, cwd, { skipIfExists: true });
+  await applyRegistryEntries(plan, config, cwd, { skipIfExists: true }, installState);
 
   console.log("");
   logger.success("stylesheet-ui is ready.");
