@@ -1,6 +1,5 @@
 import path from "node:path";
 import fs from "fs-extra";
-import { lock } from "proper-lockfile";
 import writeFileAtomic from "write-file-atomic";
 import { CLI_VERSION } from "./paths";
 
@@ -14,6 +13,7 @@ export async function withProjectLock(
 ): Promise<void> {
   if (readOnly) return run();
 
+  const { lock } = await import("proper-lockfile");
   const release = await lock(cwd, {
     lockfilePath: path.join(cwd, `${LOCKFILE}.lock`),
     retries: { retries: 8, minTimeout: 100, maxTimeout: 500 },

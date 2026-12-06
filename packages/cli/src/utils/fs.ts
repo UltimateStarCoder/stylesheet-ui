@@ -2,7 +2,6 @@ import { createHash } from "node:crypto";
 import { isUtf8 } from "node:buffer";
 import path from "node:path";
 import fs from "fs-extra";
-import prompts from "prompts";
 import pc from "picocolors";
 import writeFileAtomic from "write-file-atomic";
 import { logger } from "./logger";
@@ -135,6 +134,7 @@ export async function copyFileSafely(from: string, to: string, options: CopyOpti
   }
 
   if (current && !options.force && !options.yes) {
+    const { default: prompts } = await import("prompts");
     const { confirm } = await prompts({
       type: "confirm",
       name: "confirm",
