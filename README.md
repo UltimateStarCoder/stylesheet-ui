@@ -87,7 +87,7 @@ git tag v0.0.4
 git push origin v0.0.4
 ```
 
-The workflow verifies the tag matches `package.json`, runs typecheck + registry sync + build, and publishes with npm provenance. Requires an `NPM_TOKEN` repo secret.
+The workflow verifies the tag matches `package.json`, runs typecheck + registry sync + build, and publishes with provenance through [npm Trusted Publishing](https://docs.npmjs.com/trusted-publishers/). Run the workflow manually on `main` to check authentication without publishing. A new trusted publisher connection must complete its first publish within 48 hours to stay active.
 
 To publish manually instead:
 

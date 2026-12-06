@@ -1,21 +1,45 @@
 name: publish CLI to npm
 
-# Triggers only when a tag matching v*.*.* is pushed. Bump the version in
-# packages/cli/package.json, commit, then `git tag vX.Y.Z && git push --tags`.
+# Publishes when a tag matching v*.*.* is pushed. A manual run only checks authentication.
 on:
   push:
     tags:
       - "v*.*.*"
+  workflow_dispatch:
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
 jobs:
+  verify:
+    name: verify npm Trusted Publishing
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      id-token: write
+    steps:
+      - name: Verify npm accepts this workflow's identity
+        run: |
+          oidc_token=$(curl --fail --silent --show-error \
+            --header "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=npm%3Aregistry.npmjs.org" \
+            | jq -er '.value')
+          echo "::add-mask::$oidc_token"
+          status=$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
+            --request POST --header "Authorization: Bearer $oidc_token" \
+            https://registry.npmjs.org/-/npm/v1/oidc/token/exchange/package/stylesheet-ui)
+          if [ "$status" != 201 ]; then
+            echo "::error::npm rejected this workflow's OIDC token (HTTP $status)."
+            exit 1
+          fi
+          echo "npm accepted this workflow's OIDC token (HTTP $status)."
+
   publish:
     name: build + publish stylesheet-ui
+    if: github.event_name == 'push' && github.ref_type == 'tag'
     runs-on: ubuntu-latest
-    # `id-token: write` enables npm provenance, which embeds the GitHub Actions
-    # build context into the published package so consumers can verify it.
+    # npm uses the job's OIDC identity for publishing and provenance.
     permissions:
       contents: write
       id-token: write
@@ -23,11 +47,11 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v6
         with:
-          node-version: 22
+          node-version: 24
           registry-url: https://registry.npmjs.org
-          cache: npm
+          package-manager-cache: false
 
       - name: Install dependencies
         run: npm ci
@@ -58,9 +82,7 @@ jobs:
 
       - name: Publish
         working-directory: packages/cli
-        run: npm publish --provenance --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: npm publish --access public
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
