@@ -205,6 +205,13 @@ export const Slider = forwardRef<ComponentRef<typeof View>, SliderProps>(functio
   };
 
   const a11yValue = { min, max, now: value, ...accessibilityValue };
+  // iOS derives its default percentage from now / (max - min), ignoring the minimum.
+  if (Platform.OS === "ios" && a11yValue.text == null) {
+    const { min, max, now } = a11yValue;
+    a11yValue.text = (step !== undefined && step > 0) || max <= min
+      ? now.toLocaleString(undefined, { maximumSignificantDigits: 15 })
+      : Math.min(1, Math.max(0, (now - min) / (max - min))).toLocaleString(undefined, { style: "percent" });
+  }
   const actions = accessibilityActions ?? [];
   const webProps = Platform.OS === "web" ? {
     "aria-disabled": disabled || accessibilityState?.disabled,

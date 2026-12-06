@@ -43,7 +43,13 @@ export default function SelectDemo() {
     <ScrollView contentContainerStyle={styles.container} testID="screen-select">
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>With descriptions</Text>
-        <Select value={plan} onValueChange={setPlan} options={PLAN_OPTIONS} testID="select-plan" />
+        <Select
+          title="Choose a plan"
+          value={plan}
+          onValueChange={setPlan}
+          options={PLAN_OPTIONS}
+          testID="select-plan"
+        />
         <Text style={styles.value}>Selected: {plan}</Text>
       </View>
 

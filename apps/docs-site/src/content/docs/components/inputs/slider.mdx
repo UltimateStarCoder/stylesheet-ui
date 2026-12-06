@@ -29,3 +29,5 @@ const [volume, setVolume] = useState(40);
 ```
 
 On web, press the arrow keys to adjust the value or Home and End to jump to either limit. Native assistive technologies can increment and decrement the value. Set `accessibilityLabel` to describe what the slider controls. `onSlidingComplete` fires when a drag ends and after each keyboard or assistive adjustment that changes the value.
+
+On iOS, a stepped slider announces its numeric value and a continuous slider announces its position as a percentage of the range. To include units, pass a value description such as `accessibilityValue={{ text: volume + " decibels" }}`.

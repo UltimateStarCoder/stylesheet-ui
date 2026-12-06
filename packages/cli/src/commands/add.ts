@@ -214,6 +214,8 @@ function installCommand(
 
   if (fs.pathExistsSync(path.join(cwd, "pnpm-lock.yaml"))) return `pnpm add ${args}`;
   if (fs.pathExistsSync(path.join(cwd, "yarn.lock"))) return `yarn add ${args}`;
-  if (fs.pathExistsSync(path.join(cwd, "bun.lockb"))) return `bun add ${args}`;
+  if (fs.pathExistsSync(path.join(cwd, "bun.lock")) || fs.pathExistsSync(path.join(cwd, "bun.lockb"))) {
+    return `bun add ${args}`;
+  }
   return `npm install ${args}`;
 }

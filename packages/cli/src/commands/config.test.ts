@@ -101,6 +101,19 @@ test("Select warns about incompatible gesture-handler versions on add and update
   assert.doesNotMatch(cli(cwd, "update", "--yes"), /project declares ~3\.3\.0/);
 });
 
+test("peer installation instructions recognize both Bun lockfile formats", async (t) => {
+  const cwd = await scratch(t);
+  await fs.writeJson(path.join(cwd, "package.json"), { name: "bun-app" });
+  cli(cwd, "init", "--yes");
+
+  for (const lockfile of ["bun.lock", "bun.lockb"]) {
+    const lockPath = path.join(cwd, lockfile);
+    await fs.ensureFile(lockPath);
+    assert.match(cli(cwd, "add", "select", "--yes"), /bun add react-native-gesture-handler/);
+    await fs.remove(lockPath);
+  }
+});
+
 test("view resolves dependencies and peers before init without writing files", async (t) => {
   const cwd = await scratch(t);
   const entries = JSON.parse(cli(cwd, "view", "select", "bottom-sheet", "--json"));

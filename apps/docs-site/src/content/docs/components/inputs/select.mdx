@@ -21,6 +21,7 @@ function PlanPicker() {
   const [plan, setPlan] = useState("free");
   return (
     <Select
+      title="Choose a plan"
       value={plan}
       onValueChange={setPlan}
       options={[

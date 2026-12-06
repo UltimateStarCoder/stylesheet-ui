@@ -55,6 +55,13 @@ const useStyles = createStyles((t) => ({
   placeholder: { color: t.colors.foregroundMuted },
   chevron: { color: t.colors.foregroundMuted, fontSize: t.typography.fontSize.md },
 
+  title: {
+    paddingHorizontal: t.spacing.lg,
+    paddingVertical: t.spacing.sm,
+    fontSize: t.typography.fontSize.lg,
+    fontWeight: "600" as const,
+    color: t.colors.foreground,
+  },
   selectedDot: {
     width: 8,
     height: 8,
@@ -117,6 +124,7 @@ export const Select = forwardRef<ComponentRef<typeof View>, SelectProps>(functio
       </Pressable>
 
       <BottomSheet visible={open} onClose={() => setOpen(false)} scrollable>
+        {!!title && <Text accessibilityRole="header" style={styles.title}>{title}</Text>}
         {options.map((opt) => (
           <ListItem
             key={opt.value}
