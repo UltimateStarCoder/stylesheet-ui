@@ -1,0 +1,23 @@
+---
+title: Use stylesheet-ui with coding agents
+description: Set up automatic skill discovery and use the guidance bundled with your installed CLI.
+---
+
+Install stylesheet-ui in the Expo app you want the agent to work on. Keeping the CLI in your project's dependencies lets developers and agents use the same registry and workflow.
+
+```sh
+npm install --save-dev stylesheet-ui
+npx stylesheet-ui init
+```
+
+`init` creates repository skill entries in `.agents/skills/stylesheet-ui/` for Codex and compatible tools and `.claude/skills/stylesheet-ui/` for Claude Code. A write-capable `add` or `update` also creates missing entries in an existing stylesheet-ui project. Commit the entries so other checkouts can discover the skill. In a monorepo, open the coding agent from the initialized app directory.
+
+The entry tells the agent how to read the workflow from the project's CLI. It stays usable when the CLI is upgraded. To read the workflow yourself, use `npx stylesheet-ui skill`. For one task, use a command's help or a topic such as `npx stylesheet-ui skill update`.
+
+## Try it on an existing screen
+
+Ask the agent to build the [settings screen](/recipes/settings-screen/) with your current theme and paths. The agent can inspect dependencies with `npx stylesheet-ui view settings-row switch --json` and preview the install with `npx stylesheet-ui add settings-row switch --dry-run`.
+
+When updating copied components, commit `stylesheet-ui.lock.json` and review `npx stylesheet-ui update --diff`. Running `npx stylesheet-ui update --yes` refreshes tracked, unmodified files and keeps local edits.
+
+To skip creating skill entries, use `npx stylesheet-ui init --no-agent-skill`.

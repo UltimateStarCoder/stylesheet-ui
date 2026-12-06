@@ -24,6 +24,7 @@ export default defineConfig({
       sidebar: [
         { label: "Getting started", slug: "getting-started" },
         { label: "Settings screen", slug: "recipes/settings-screen" },
+        { label: "Coding agents", slug: "coding-agents" },
         { label: "Theme", slug: "theme" },
         { label: "Hooks", slug: "hooks" },
         { label: "Layout", items: [{ autogenerate: { directory: "components/layout" } }] },
