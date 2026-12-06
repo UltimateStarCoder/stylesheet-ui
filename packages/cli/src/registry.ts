@@ -1,4 +1,5 @@
-import fs from "fs-extra";
+import { existsSync } from "node:fs";
+import fs from "node:fs/promises";
 import path from "node:path";
 import { THEME_PRESETS, type RegistryEntry, type ThemePreset } from "./registry/schema";
 import { logger } from "./utils/logger";
@@ -25,7 +26,7 @@ function presetSource(preset: ThemePreset): string {
 // Older configs recorded the chosen palette only in the installed colors file.
 export async function detectLegacyPreset(themeDir: string): Promise<ThemePreset | undefined> {
   const colorsPath = path.join(themeDir, "colors.ts");
-  if (!(await fs.pathExists(colorsPath))) return "mono";
+  if (!existsSync(colorsPath)) return "mono";
   const colors = (await fs.readFile(colorsPath, "utf8")).replace(/\r\n/g, "\n");
   for (const preset of THEME_PRESETS) {
     const source = await fs.readFile(path.join(FILES_ROOT, presetSource(preset)), "utf8");
@@ -34,14 +35,19 @@ export async function detectLegacyPreset(themeDir: string): Promise<ThemePreset 
   return undefined;
 }
 
+async function readManifest(file: string): Promise<RegistryEntry> {
+  const json = await fs.readFile(file, "utf8");
+  return JSON.parse(json.replace(/^\uFEFF/, ""));
+}
+
 export async function loadRegistryEntry(name: string): Promise<RegistryEntry> {
   const manifestPath = path.join(REGISTRY_ROOT, `${name}.json`);
-  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(name) || !(await fs.pathExists(manifestPath))) {
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(name) || !existsSync(manifestPath)) {
     throw new Error(
       `Unknown registry entry: "${name}". Run \`stylesheet-ui list\` to see available names.`,
     );
   }
-  const entry = (await fs.readJson(manifestPath)) as RegistryEntry;
+  const entry = await readManifest(manifestPath);
   if (entry.name !== name) {
     throw new Error(
       `Registry manifest at ${manifestPath} has name "${entry.name}", expected "${name}".`,
@@ -59,7 +65,7 @@ export async function listAllEntries(): Promise<RegistryEntry[]> {
     const full = path.join(REGISTRY_ROOT, file);
     const stat = await fs.stat(full);
     if (!stat.isFile()) continue;
-    const entry = (await fs.readJson(full)) as RegistryEntry;
+    const entry = await readManifest(full);
     entries.push(entry);
   }
   return entries;

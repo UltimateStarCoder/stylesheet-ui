@@ -1,10 +1,5 @@
 import { Argument, Command } from "commander";
-import { initCommand } from "./commands/init";
-import { addCommand } from "./commands/add";
-import { listCommand } from "./commands/list";
 import { readBundledSkill, SKILL_TOPICS, type SkillTopic } from "./skill";
-import { updateCommand } from "./commands/update";
-import { viewCommand } from "./commands/view";
 import { logger } from "./utils/logger";
 import pkg from "../package.json";
 
@@ -25,6 +20,7 @@ async function main() {
     .option("--no-agent-skill", "skip project skill registration during init and later add or update commands")
     .action(async (opts) => {
       try {
+        const { initCommand } = await import("./commands/init");
         await initCommand(opts);
       } catch (err) {
         logger.error((err as Error).message);
@@ -44,6 +40,7 @@ async function main() {
     .option("--diff", "show a unified diff between existing files and the registry version", false)
     .action(async (components: string[], opts) => {
       try {
+        const { addCommand } = await import("./commands/add");
         await addCommand(components, opts);
       } catch (err) {
         logger.error((err as Error).message);
@@ -64,6 +61,7 @@ async function main() {
     .option("--diff", "show a unified diff between existing files and the registry version", false)
     .action(async (components: string[], opts) => {
       try {
+        const { updateCommand } = await import("./commands/update");
         await updateCommand(components, opts);
       } catch (err) {
         logger.error((err as Error).message);
@@ -79,6 +77,7 @@ async function main() {
     .option("--json", "output as JSON (machine-readable, for tooling and agents)", false)
     .action(async (opts) => {
       try {
+        const { listCommand } = await import("./commands/list");
         await listCommand(opts);
       } catch (err) {
         logger.error((err as Error).message);
@@ -94,6 +93,7 @@ async function main() {
     .option("--json", "output as JSON (machine-readable, for tooling and agents)", false)
     .action(async (components: string[], opts) => {
       try {
+        const { viewCommand } = await import("./commands/view");
         await viewCommand(components, opts);
       } catch (err) {
         logger.error((err as Error).message);
