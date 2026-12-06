@@ -15,12 +15,36 @@ test("ambiguous matches keep deletion-first ordering and the earliest equal line
 
 test("retains insertions on either side of a packed trace byte boundary", () => {
   const middle = Array.from({ length: 6 }, (_, i) => `line ${i}`);
-  const before = ["old", ...middle, "tail", "obsolete"];
+  // Enough additional deletions to exercise the fallback for large rewrites.
+  const obsolete = Array.from({ length: 70 }, (_, i) => `obsolete ${i}`);
+  const before = ["old", ...middle, "tail", ...obsolete];
   const after = ["new", ...middle, "insert 1", "insert 2", "tail"];
   const out = stripAnsi(unifiedDiff(before.join("\n"), after.join("\n"), { contextLines: 12 }));
   assert.deepEqual(out.split("\n"), [
     "- old", "+ new", ...middle.map((line) => "  " + line),
-    "+ insert 1", "+ insert 2", "  tail", "- obsolete",
+    "+ insert 1", "+ insert 2", "  tail", ...obsolete.map((line) => "- " + line),
+  ]);
+});
+
+test("large rewrites retain their common line and remove first within each hunk", () => {
+  const oldLines = Array.from({ length: 180 }, (_, i) => `old ${i}`);
+  const newLines = Array.from({ length: 180 }, (_, i) => `new ${i}`);
+  const withAnchor = (lines: string[]) => [...lines.slice(0, 90), "shared", ...lines.slice(90)];
+  const diff = unifiedDiff(withAnchor(oldLines).join("\n"), withAnchor(newLines).join("\n"));
+  const removed = oldLines.map((line) => "- " + line);
+  const added = newLines.map((line) => "+ " + line);
+  assert.deepEqual(stripAnsi(diff).split("\n"), [
+    ...removed.slice(0, 90), ...added.slice(0, 90), "  shared",
+    ...removed.slice(90), ...added.slice(90),
+  ]);
+});
+
+test("a shortened score row retains matches beyond its last column", () => {
+  const obsolete = Array.from({ length: 70 }, (_, i) => `old ${i}`);
+  const before = [...obsolete, "a", "a", "b"].join("\n");
+  const out = stripAnsi(unifiedDiff(before, "b\na\nb"));
+  assert.deepEqual(out.split("\n"), [
+    ...obsolete.map((line) => "- " + line), "- a", "+ b", "  a", "  b",
   ]);
 });
 

@@ -72,19 +72,89 @@ function lcsDiff(a: string[], b: string[]): Op[] {
     prefix++;
   }
 
+  let i = prefix;
+  let j = prefix;
+  if (i < a.length && j < b.length) {
+    const shouldInsert = traceSmallEdits(a, b, prefix) ?? traceLcs(a, b, prefix);
+    while (i < a.length && j < b.length) {
+      if (a[i] === b[j]) {
+        ops.push({ kind: "same", line: a[i++] });
+        j++;
+      } else if (shouldInsert(i, j)) {
+        ops.push({ kind: "add", line: b[j++] });
+      } else {
+        ops.push({ kind: "remove", line: a[i++] });
+      }
+    }
+  }
+  while (i < a.length) ops.push({ kind: "remove", line: a[i++] });
+  while (j < b.length) ops.push({ kind: "add", line: b[j++] });
+  return ops;
+}
+
+type ChooseInsertion = (i: number, j: number) => boolean;
+
+// Search backwards from the end with Myers' algorithm. At each edit distance,
+// the frontier records the earliest reachable source index on each diagonal
+// (source index minus target index). Adjacent slots are two diagonals apart.
+// Bound the search so heavily rewritten files can use the packed LCS trace.
+function traceSmallEdits(a: string[], b: string[], prefix: number): ChooseInsertion | undefined {
+  const delta = a.length - b.length;
+  const limit = Math.min(64, a.length + b.length - 2 * prefix);
+  if (Math.abs(delta) > limit) return undefined;
+
+  const trace: number[][] = [];
+  for (let distance = 0; distance <= limit; distance++) {
+    const previous = trace[distance - 1];
+    const frontier: number[] = [];
+    trace.push(frontier);
+    for (let slot = 0; slot <= distance; slot++) {
+      const diagonal = delta - distance + 2 * slot;
+      const remove = slot < distance ? previous[slot] - 1 : Infinity;
+      const add = slot > 0 ? previous[slot - 1] : Infinity;
+      let x = distance === 0 ? a.length : Math.min(remove, add);
+      let y = x - diagonal;
+      while (x > prefix && y > prefix && a[x - 1] === b[y - 1]) {
+        x--;
+        y--;
+      }
+      frontier.push(x);
+      if (diagonal === 0 && x <= prefix) {
+        // Replay forward. At every mismatch prefer removing a[i] if the
+        // resulting diagonal can still reach the end in the remaining edits.
+        let remaining = distance;
+        return (i, j) => {
+          remaining--;
+          const previousFrontier = trace[remaining];
+          const removeSlot = (i + 1 - j - delta + remaining) / 2;
+          return removeSlot < 0 || removeSlot >= previousFrontier.length || i + 1 < previousFrontier[removeSlot];
+        };
+      }
+    }
+  }
+  return undefined;
+}
+
+function traceLcs(a: string[], b: string[], prefix: number): ChooseInsertion {
   const rows = a.length - prefix;
   const columns = b.length - prefix;
   const bytesPerRow = Math.ceil(columns / 8);
   const insertions = new Uint8Array(rows * bytesPerRow);
   const scores = new Uint32Array(columns + 1);
+  const lastColumn = new Map<string, number>();
+  for (let col = 0; col < columns; col++) lastColumn.set(b[prefix + col], col);
 
   // Walk bottom-up. Reuse one row of scores and store one bit per remaining
   // pair of lines to identify insertions during the forward walk.
   for (let row = rows - 1; row >= 0; row--) {
     const line = a[prefix + row];
+    // Past the last possible match, removing this source line is optimal and
+    // the scores from the row below already apply.
+    const last = lastColumn.get(line);
+    if (last === undefined) continue;
     const offset = row * bytesPerRow;
-    let diagonal = 0;
-    for (let col = columns - 1; col >= 0; col--) {
+    let diagonal = scores[last + 1];
+    for (let col = last; col >= 0; col--) {
       const below = scores[col];
       if (line === b[prefix + col]) {
         scores[col] = diagonal + 1;
@@ -96,24 +166,9 @@ function lcsDiff(a: string[], b: string[]): Op[] {
     }
   }
 
-  let i = prefix;
-  let j = prefix;
-  while (i < a.length && j < b.length) {
-    if (a[i] === b[j]) {
-      ops.push({ kind: "same", line: a[i] });
-      i++;
-      j++;
-    } else {
-      const col = j - prefix;
-      const byte = insertions[(i - prefix) * bytesPerRow + Math.floor(col / 8)];
-      if (byte & (1 << (col % 8))) {
-        ops.push({ kind: "add", line: b[j++] });
-      } else {
-        ops.push({ kind: "remove", line: a[i++] });
-      }
-    }
-  }
-  while (i < a.length) ops.push({ kind: "remove", line: a[i++] });
-  while (j < b.length) ops.push({ kind: "add", line: b[j++] });
-  return ops;
+  return (i, j) => {
+    const col = j - prefix;
+    const byte = insertions[(i - prefix) * bytesPerRow + Math.floor(col / 8)];
+    return (byte & (1 << (col % 8))) !== 0;
+  };
 }
