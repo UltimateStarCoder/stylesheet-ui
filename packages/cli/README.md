@@ -11,6 +11,7 @@ Docs: <https://stylesheet-ui.dev>
 In any Expo / React Native project:
 
 ```sh
+npm install --save-dev stylesheet-ui
 npx stylesheet-ui init
 ```
 
@@ -203,7 +204,7 @@ npx stylesheet-ui update --help
 
 The CLI registers the skill on `init` and on an existing app's next write-capable `add` or `update`. It creates `.agents/skills/stylesheet-ui/SKILL.md` for Codex and compatible agents, and `.claude/skills/stylesheet-ui/SKILL.md` for Claude Code. Commit these files so teammates get automatic discovery. In a monorepo, start the agent in the initialized app to make its project skill available.
 
-When the agent selects the skill, the entry points it to the workflow shipped by the project's CLI. Upgrading the CLI updates that workflow. The discoverable entry can stay in place.
+Commit `package.json` and `package-lock.json` with the skill entries. A teammate can run `npm ci` in a fresh checkout to restore the same CLI. When the agent selects the skill, it reads the guidance bundled with that version. Upgrading the dependency updates the guidance automatically.
 
 `skill` prints the bundled workflow directly. Pass `init`, `view`, `add`, or `update` to read one section. Command help includes the instructions for that command.
 

@@ -3,6 +3,7 @@
 Add editable React Native components to an existing Expo app. The CLI copies TypeScript source, and the components use React Native’s `StyleSheet.create` and shared theme tokens.
 
 ```sh
+npm install --save-dev stylesheet-ui
 npx stylesheet-ui init
 npx stylesheet-ui add button
 ```
@@ -35,7 +36,7 @@ npx stylesheet-ui view select --json
 
 ## Built-in guidance for coding agents
 
-Project setup makes the skill discoverable by supported coding agents. When an agent selects it for stylesheet-ui work, it reads the workflow from the CLI version your project uses. The discoverable file can stay the same when the CLI is upgraded.
+Commit the skill entries created by `init` along with `package.json` and `package-lock.json`. In a fresh checkout, run `npm ci` to restore the project's CLI. When a supported agent selects the skill, it reads the installed version's workflow, including after a CLI upgrade.
 
 ```sh
 npx stylesheet-ui skill

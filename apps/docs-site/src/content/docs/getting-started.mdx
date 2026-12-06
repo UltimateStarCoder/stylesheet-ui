@@ -32,11 +32,12 @@ Check that `@/*` maps to `./src/*` in your TypeScript config. If your project ha
 With `@/*` mapped to `./src/*`, run these commands:
 
 ```sh
+npm install --save-dev stylesheet-ui
 npx stylesheet-ui init --yes
 npx stylesheet-ui add button --yes
 ```
 
-The CLI writes `stylesheet-ui.json` and puts the foundation in `src/theme` and `src/utils`. Your button lives in `src/components/ui/button.tsx`. Edit and commit those files with your app.
+The CLI writes `stylesheet-ui.json` and puts the foundation in `src/theme` and `src/utils`. Your button lives in `src/components/ui/button.tsx`. Commit the generated files, `package.json`, and `package-lock.json`. In a fresh checkout, `npm ci` restores the same CLI and its built-in agent guidance.
 
 If your app already uses `@/*` for a different directory, run `npx stylesheet-ui init` without `--yes` to choose where the copies go. Match the config's `aliases` to the existing path mapping before running `add`. For an alias mapped to the project root, choose `components/ui`, `theme`, and `utils` when prompted.
 

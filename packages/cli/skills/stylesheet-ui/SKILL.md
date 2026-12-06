@@ -10,7 +10,7 @@ license: MIT
 
 Run commands from the app directory with Node.js 20 or later. Check the React Native or Expo version and import aliases. If `stylesheet-ui.json` is missing, run `npx stylesheet-ui init --yes` when `@/*` maps to `./src/*`. Otherwise, run `npx stylesheet-ui init` to choose paths, then check that the config's aliases match your project. Wrap the existing navigator or app root in the copied `ThemeProvider`.
 
-The CLI registers project skills for supported coding agents. Use `init --no-agent-skill` to skip registration if the project prefers to keep this guidance out of its checkout.
+Install the CLI as a project dev dependency so fresh checkouts can use this workflow. For npm projects, use `npm install --save-dev stylesheet-ui` during setup and commit the package lockfile. After `npm ci`, the registered skill reads the installed version's guidance offline. Use `init --no-agent-skill` to skip registration if the project prefers to keep this guidance out of its checkout.
 
 ## Inspect components
 

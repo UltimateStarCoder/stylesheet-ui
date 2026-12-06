@@ -12,7 +12,9 @@ npx stylesheet-ui init
 
 `init` creates repository skill entries in `.agents/skills/stylesheet-ui/` for Codex and compatible tools and `.claude/skills/stylesheet-ui/` for Claude Code. A write-capable `add` or `update` also creates missing entries in an existing stylesheet-ui project. Commit the entries so other checkouts can discover the skill. In a monorepo, open the coding agent from the initialized app directory.
 
-The entry tells the agent how to read the workflow from the project's CLI. It stays usable when the CLI is upgraded. To read the workflow yourself, use `npx stylesheet-ui skill`. For one task, use a command's help or a topic such as `npx stylesheet-ui skill update`.
+Commit `package.json` and `package-lock.json` and run `npm ci` in a fresh checkout to restore the CLI. Once installed, `npm exec --offline --no -- stylesheet-ui skill` reads the bundled workflow even with an empty npm cache. A one-off `npx stylesheet-ui init` also creates the discovery entries, but a teammate will need the CLI installed to read its full workflow offline.
+
+When you upgrade the CLI dependency, the same entries lead the agent to the new version's guidance. To read one section yourself, use a command's help or a topic such as `npx stylesheet-ui skill update`.
 
 ## Try it on an existing screen
 

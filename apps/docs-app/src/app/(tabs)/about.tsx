@@ -41,6 +41,7 @@ export default function AboutScreen() {
       </Text>
 
       <Text style={styles.sectionTitle}>Install</Text>
+      <Text style={styles.body}>npm install --save-dev stylesheet-ui</Text>
       <Text style={styles.body}>npx stylesheet-ui init</Text>
       <Text style={styles.body}>npx stylesheet-ui add button</Text>
 
