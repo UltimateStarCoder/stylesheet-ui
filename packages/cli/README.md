@@ -193,12 +193,30 @@ npx stylesheet-ui update button input   # refresh only the named components
 
 `list --json` returns the catalog. `view --json` returns the requested entries and their dependencies in install order, including each entry’s peer package ranges. Both work before `init` and leave your files untouched. The docs are available in Markdown for editors and coding agents. [Markdown documentation index](https://stylesheet-ui.dev/llms.txt)
 
+### Built-in guidance for coding agents
+
+```sh
+npx stylesheet-ui skill
+npx stylesheet-ui skill add
+npx stylesheet-ui update --help
+```
+
+The CLI registers the skill on `init` and on an existing app's next write-capable `add` or `update`. It creates `.agents/skills/stylesheet-ui/SKILL.md` for Codex and compatible agents, and `.claude/skills/stylesheet-ui/SKILL.md` for Claude Code. Commit these files so teammates get automatic discovery. In a monorepo, start the agent in the initialized app to make its project skill available.
+
+When the agent selects the skill, the entry points it to the workflow shipped by the project's CLI. Upgrading the CLI updates that workflow. The discoverable entry can stay in place.
+
+`skill` prints the bundled workflow directly. Pass `init`, `view`, `add`, or `update` to read one section. Command help includes the instructions for that command.
+
 Flags on `init`:
 
 ```sh
 -y, --yes              # skip prompts, accept defaults
     --preset <name>    # mono | blue | green | violet | rose
+    --no-agent-skill   # skip creating local agent skill entries
+    --agent-skill      # re-enable creation after opting out
 ```
+
+The CLI keeps any existing skill files when you opt out. You can remove those entries yourself if you want your agent to stop discovering them.
 
 Flags on `add` and `update`:
 

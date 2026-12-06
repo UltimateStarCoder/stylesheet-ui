@@ -31,7 +31,17 @@ npx stylesheet-ui list --json
 npx stylesheet-ui view select --json
 ```
 
-`view` reports the bundled files and peer requirements for each entry in dependency order. It works before `init`. Coding agents can use the same commands and the [Markdown documentation index](https://stylesheet-ui.dev/llms.txt) to plan a change, then run `add --dry-run` in an initialized project to preview it.
+`view` reports the bundled files and peer requirements for each entry in dependency order. It works before `init`. In an initialized project, use `add --dry-run` to preview a change.
+
+## Built-in guidance for coding agents
+
+Project setup makes the skill discoverable by supported coding agents. When an agent selects it for stylesheet-ui work, it reads the workflow from the CLI version your project uses. The discoverable file can stay the same when the CLI is upgraded.
+
+```sh
+npx stylesheet-ui skill
+```
+
+You can also read the bundled workflow directly. Root help shows the full guide. Commands such as `npx stylesheet-ui add --help` and `npx stylesheet-ui skill add` show the relevant steps. Use the [Markdown documentation index](https://www.stylesheet-ui.dev/llms.txt) for component details and examples.
 
 ## Repository layout
 

@@ -8,6 +8,7 @@ import { destinationRoot, readConfig } from "../utils/paths";
 import { rewriteImports, shouldRewrite } from "../utils/rewrite";
 import { getRegistryFilesRoot, resolveInstallPlan } from "../registry";
 import type { RegistryEntry, StylesheetUiConfig } from "../registry/schema";
+import { registerProjectSkill } from "../agent-skill";
 
 export type AddOptions = {
   yes?: boolean;
@@ -57,6 +58,7 @@ async function addComponents(components: string[], opts: AddOptions, cwd: string
   } else if (opts.dryRun) {
     logger.dim("Dry run complete. Re-run without --dry-run to write files.");
   } else {
+    await registerProjectSkill(cwd, config.agentSkill);
     logger.success("Done.");
   }
 }

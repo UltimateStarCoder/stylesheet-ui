@@ -8,6 +8,7 @@ import { THEME_PRESETS, type ThemePreset } from "../registry/schema";
 import { applyRegistryEntries } from "./add";
 import { parsePreset, resolveInstallPlan } from "../registry";
 import { readInstallState, withProjectLock } from "../utils/install-state";
+import { registerProjectSkill } from "../agent-skill";
 
 const PRESET_DESCRIPTIONS: Record<ThemePreset, string> = {
   mono:   "Black / white accent (default)",
@@ -17,7 +18,7 @@ const PRESET_DESCRIPTIONS: Record<ThemePreset, string> = {
   rose:   "Bold rose-red",
 };
 
-export type InitOptions = { yes?: boolean; preset?: string };
+export type InitOptions = { yes?: boolean; preset?: string; agentSkill?: boolean };
 
 export async function initCommand(opts: InitOptions = {}): Promise<void> {
   const cwd = process.cwd();
@@ -113,7 +114,7 @@ async function initialize(opts: InitOptions, cwd: string): Promise<void> {
     config = { ...config, paths, aliases };
   }
 
-  config = { ...config, preset };
+  config = { ...config, preset, agentSkill: opts.agentSkill ?? config.agentSkill };
   const installState = await readInstallState(cwd);
   const plan = await resolveInstallPlan(["theme", "utils"], preset);
   await writeConfig(config, cwd);
@@ -121,6 +122,7 @@ async function initialize(opts: InitOptions, cwd: string): Promise<void> {
 
   logger.step(`Installing foundation (theme: ${pc.cyan(preset ?? "custom")} + utils)...`);
   await applyRegistryEntries(plan, config, cwd, { skipIfExists: true }, installState);
+  await registerProjectSkill(cwd, config.agentSkill);
 
   console.log("");
   logger.success("stylesheet-ui is ready.");

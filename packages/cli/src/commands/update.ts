@@ -6,6 +6,7 @@ import { listAllEntries, resolveInstallPlan } from "../registry";
 import { applyRegistryEntries, warnPeerDependencies } from "./add";
 import type { RegistryEntry, StylesheetUiConfig } from "../registry/schema";
 import { withProjectLock } from "../utils/install-state";
+import { registerProjectSkill } from "../agent-skill";
 
 export type UpdateOptions = {
   yes?: boolean;
@@ -64,6 +65,7 @@ async function updateComponents(components: string[], opts: UpdateOptions, cwd: 
   } else if (opts.dryRun) {
     logger.dim("Dry run complete. Re-run without --dry-run to write files.");
   } else {
+    await registerProjectSkill(cwd, config.agentSkill);
     logger.success("Done.");
   }
 }

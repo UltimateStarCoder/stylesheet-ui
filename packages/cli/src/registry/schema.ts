@@ -28,6 +28,8 @@ export type StylesheetUiConfig = {
   // config encounters a newer CLI.
   version?: string;
   preset?: ThemePreset;
+  /** Disable automatic project skill registration when set to false. */
+  agentSkill?: boolean;
   aliases: {
     components: string;
     theme: string;

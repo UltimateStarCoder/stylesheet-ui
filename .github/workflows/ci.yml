@@ -131,10 +131,15 @@ jobs:
         working-directory: /tmp/smoke
         run: npm install --save-dev "${{ steps.pack.outputs.tarball }}"
 
+      - name: Verify bundled agent skill
+        working-directory: /tmp/smoke
+        run: ./node_modules/.bin/stylesheet-ui skill | cmp - node_modules/stylesheet-ui/skills/stylesheet-ui/SKILL.md
+
       - name: Run stylesheet-ui init + add
         working-directory: /tmp/smoke
         run: |
           npx stylesheet-ui init --yes
+          cmp .agents/skills/stylesheet-ui/SKILL.md .claude/skills/stylesheet-ui/SKILL.md
           npx stylesheet-ui add button card input switch tabs --yes
 
       # Proves the emitted component sources actually compile against
