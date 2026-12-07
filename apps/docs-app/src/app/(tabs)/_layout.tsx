@@ -1,4 +1,5 @@
 import { Tabs } from "expo-router";
+import { Info, LayoutGrid, Palette } from "lucide-react-native";
 import { useTheme } from "@stylesheet-ui/ui";
 
 export default function TabsLayout() {
@@ -17,9 +18,18 @@ export default function TabsLayout() {
         tabBarInactiveTintColor: theme.colors.foregroundMuted,
       }}
     >
-      <Tabs.Screen name="components" options={{ title: "Components", headerShown: false, tabBarButtonTestID: "tab-components" }} />
-      <Tabs.Screen name="theme"      options={{ title: "Theme", tabBarButtonTestID: "tab-theme" }} />
-      <Tabs.Screen name="about"      options={{ title: "About", tabBarButtonTestID: "tab-about" }} />
+      <Tabs.Screen name="components" options={{
+        title: "Components", headerShown: false, tabBarButtonTestID: "tab-components",
+        tabBarIcon: ({ color, size }) => <LayoutGrid color={color} size={size} aria-hidden />,
+      }} />
+      <Tabs.Screen name="theme" options={{
+        title: "Theme", tabBarButtonTestID: "tab-theme",
+        tabBarIcon: ({ color, size }) => <Palette color={color} size={size} aria-hidden />,
+      }} />
+      <Tabs.Screen name="about" options={{
+        title: "About", tabBarButtonTestID: "tab-about",
+        tabBarIcon: ({ color, size }) => <Info color={color} size={size} aria-hidden />,
+      }} />
     </Tabs>
   );
 }
