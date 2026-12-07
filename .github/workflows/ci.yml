@@ -78,6 +78,11 @@ jobs:
         working-directory: apps/docs-app
         run: npx expo export --platform web
 
+      - name: Test accessibility in the exported showcase
+        run: |
+          npx --no-install playwright-core install --with-deps chromium
+          node scripts/test-showcase.mjs
+
       - name: Build Astro documentation
         run: npm run build --workspace docs-site
 
@@ -149,3 +154,9 @@ jobs:
       - name: Typecheck scratch project
         working-directory: /tmp/smoke
         run: npx tsc --noEmit
+
+      - name: Install and typecheck every component with custom aliases
+        run: node scripts/check-registry-consumers.mjs /tmp/smoke/node_modules/stylesheet-ui/dist/index.js
+
+      - name: Verify offline agent skill discovery across CLI upgrades
+        run: bash scripts/check-skill-upgrade.sh "${{ steps.pack.outputs.tarball }}"
