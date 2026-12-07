@@ -5,6 +5,7 @@ import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { stripVTControlCharacters } from "node:util";
 
 // Each consumer can import only React, React Native, and its registry plan's
 // peers. Unique TypeScript aliases keep one fixture from satisfying another.
@@ -15,7 +16,7 @@ const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "stylesheet-consumers-"));
 
 function run(cwd, ...args) {
   return execFileSync(process.execPath, [cli, ...args], {
-    cwd, encoding: "utf8", env: { ...process.env, FORCE_COLOR: "0" },
+    cwd, encoding: "utf8",
   });
 }
 
@@ -53,7 +54,7 @@ try {
     writeJson(path.join(cwd, "stylesheet-ui.json"), { paths, aliases, preset: "blue" });
     run(cwd, "init", "--yes");
     run(cwd, "add", name, "--yes");
-    const preview = run(cwd, "update", name, "--diff").split(/\r?\n/);
+    const preview = stripVTControlCharacters(run(cwd, "update", name, "--diff")).split(/\r?\n/);
     for (const file of files) {
       const dest = path.join(fs.realpathSync(cwd), paths.components, file.to);
       assert.ok(preview.includes(`unchanged: ${dest}`), `Unexpected preview for ${dest}:\n${preview.join("\n")}`);
