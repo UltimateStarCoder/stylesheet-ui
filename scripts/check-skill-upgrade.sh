@@ -16,8 +16,10 @@ cp "package/$skill" current-skill.md
   cd package
   npm pkg set version=0.0.0-skill-fixture.0
   printf '\nPrevious version fixture guidance.\n' >> "$skill"
-  npm pack --ignore-scripts --pack-destination .. --silent
 )
+# Repack the already-built files in npm's package/ layout. The consumer
+# tarball has no build tools for running the CLI's prepare script again.
+tar -czf stylesheet-ui-0.0.0-skill-fixture.0.tgz package
 
 mkdir original checkout
 cd original
