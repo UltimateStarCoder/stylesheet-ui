@@ -1,5 +1,6 @@
-import { forwardRef, useState, type ComponentRef } from "react";
+import { forwardRef, useCallback, useState, type ComponentRef } from "react";
 import {
+  Platform,
   Pressable,
   Text,
   View,
@@ -8,6 +9,7 @@ import {
   type ViewStyle,
 } from "react-native";
 import { createStyles } from "../../utils/use-styles";
+import { webPressKeys, type PressKeyProps } from "../../utils/web-press-keys";
 import { BottomSheet } from "./bottom-sheet";
 import { ListItem } from "./list-item";
 
@@ -19,7 +21,7 @@ export type SelectOption = {
   testID?: string;
 };
 
-export type SelectProps = Omit<PressableProps, "children" | "style" | "onPress"> & {
+export type SelectProps = Omit<PressableProps, "children" | "style" | "onPress" | "onKeyDown"> & PressKeyProps & {
   value?: string;
   defaultValue?: string;
   onValueChange?: (next: string) => void;
@@ -80,6 +82,7 @@ export const Select = forwardRef<ComponentRef<typeof View>, SelectProps>(functio
     title,
     disabled,
     style,
+    onKeyDown,
     ...rest
   },
   ref,
@@ -90,6 +93,13 @@ export const Select = forwardRef<ComponentRef<typeof View>, SelectProps>(functio
   const isControlled = value !== undefined;
   const current = isControlled ? value : internal;
   const currentOption = options.find((o) => o.value === current);
+  const initialOption = currentOption && !currentOption.disabled ? currentOption : options.find((o) => !o.disabled);
+  // The web Modal traps focus when it opens. Move from the backdrop to the
+  // current option once the sheet mounts so arrow keys work immediately.
+  const focusOption = useCallback((node: ComponentRef<typeof View> | null) => {
+    if (node) requestAnimationFrame(() => node.focus());
+  }, []);
+  const openSheet = () => setOpen(true);
 
   const handleSelect = (next: string) => {
     if (!isControlled) setInternal(next);
@@ -101,9 +111,12 @@ export const Select = forwardRef<ComponentRef<typeof View>, SelectProps>(functio
     <>
       <Pressable
         ref={ref}
-        onPress={() => setOpen(true)}
+        onPress={openSheet}
+        {...webPressKeys("combobox", disabled, openSheet, onKeyDown)}
         disabled={disabled}
         accessibilityRole="combobox"
+        aria-expanded={rest.accessibilityState?.expanded ?? open}
+        aria-haspopup={Platform.OS === "web" ? "dialog" : undefined}
         accessibilityState={{ disabled, expanded: open }}
         accessibilityValue={{ text: currentOption?.label ?? placeholder }}
         style={({ pressed }) => [
@@ -125,17 +138,28 @@ export const Select = forwardRef<ComponentRef<typeof View>, SelectProps>(functio
 
       <BottomSheet visible={open} onClose={() => setOpen(false)} scrollable>
         {!!title && <Text accessibilityRole="header" style={styles.title}>{title}</Text>}
-        {options.map((opt) => (
-          <ListItem
-            key={opt.value}
-            testID={opt.testID}
-            title={opt.label}
-            subtitle={opt.description}
-            disabled={opt.disabled}
-            onPress={() => handleSelect(opt.value)}
-            right={opt.value === current ? <View style={styles.selectedDot} /> : undefined}
-          />
-        ))}
+        <View accessibilityRole={Platform.OS === "web" ? "listbox" : undefined} accessibilityLabel={title}>
+          {options.map((opt) => {
+            const select = () => handleSelect(opt.value);
+            const selected = opt.value === current;
+            return (
+              <ListItem
+                key={opt.value}
+                ref={Platform.OS === "web" && open && opt === initialOption ? focusOption : undefined}
+                testID={opt.testID}
+                title={opt.label}
+                subtitle={opt.description}
+                disabled={opt.disabled}
+                accessibilityRole={Platform.OS === "web" ? "option" : "button"}
+                accessibilityState={{ selected, disabled: opt.disabled }}
+                aria-selected={selected}
+                onPress={select}
+                {...webPressKeys("option", opt.disabled, select)}
+                right={selected ? <View style={styles.selectedDot} /> : undefined}
+              />
+            );
+          })}
+        </View>
       </BottomSheet>
     </>
   );

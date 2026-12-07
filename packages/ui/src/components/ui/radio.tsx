@@ -15,6 +15,7 @@ import {
   type ViewStyle,
 } from "react-native";
 import { createStyles } from "../../utils/use-styles";
+import { useWebGroupTabStop, webPressKeys, type PressKeyProps } from "../../utils/web-press-keys";
 
 export type RadioSize = "sm" | "md" | "lg";
 
@@ -79,16 +80,17 @@ export function RadioGroup({
   ...rest
 }: RadioGroupProps) {
   const styles = useGroupStyles();
+  const groupRef = useWebGroupTabStop("radio");
   return (
     <RadioGroupContext value={{ value, onValueChange, disabled }}>
-      <View accessibilityRole="radiogroup" style={[styles.group, style]} {...rest}>
+      <View ref={groupRef} accessibilityRole="radiogroup" style={[styles.group, style]} {...rest}>
         {children}
       </View>
     </RadioGroupContext>
   );
 }
 
-export type RadioProps = Omit<PressableProps, "children" | "style" | "onPress"> & {
+export type RadioProps = Omit<PressableProps, "children" | "style" | "onPress" | "onKeyDown"> & PressKeyProps & {
   value: string;
   label?: ReactNode;
   size?: RadioSize;
@@ -99,7 +101,7 @@ export type RadioProps = Omit<PressableProps, "children" | "style" | "onPress"> 
 const SIZE_PX: Record<RadioSize, number> = { sm: 16, md: 20, lg: 24 };
 
 export const Radio = forwardRef<ComponentRef<typeof View>, RadioProps>(function Radio(
-  { value, label, size = "md", disabled, style, ...rest },
+  { value, label, size = "md", disabled, style, onKeyDown, ...rest },
   ref,
 ) {
   const styles = useRadioStyles();
@@ -107,13 +109,16 @@ export const Radio = forwardRef<ComponentRef<typeof View>, RadioProps>(function 
   const px = SIZE_PX[size];
   const isChecked = group.value === value;
   const isDisabled = disabled || group.disabled;
+  const select = () => group.onValueChange(value);
 
   return (
     <Pressable
       ref={ref}
-      onPress={() => group.onValueChange(value)}
+      onPress={select}
+      {...webPressKeys("radio", isDisabled, select, onKeyDown)}
       disabled={isDisabled}
       accessibilityRole="radio"
+      aria-checked={rest.accessibilityState?.checked ?? isChecked}
       accessibilityState={{ checked: isChecked, disabled: isDisabled }}
       style={[styles.row, isDisabled && styles.disabled, style]}
       {...rest}

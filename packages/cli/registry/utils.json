@@ -5,6 +5,7 @@
   "registryDependencies": ["theme"],
   "files": [
     { "from": "utils/use-styles.ts", "to": "use-styles.ts" },
-    { "from": "utils/cn.ts",         "to": "cn.ts" }
+    { "from": "utils/cn.ts",         "to": "cn.ts" },
+    { "from": "utils/web-press-keys.ts", "to": "web-press-keys.ts" }
   ]
 }

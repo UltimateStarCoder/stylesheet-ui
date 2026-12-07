@@ -9,10 +9,11 @@ import {
 } from "react-native";
 import { useTheme } from "../../theme/use-theme";
 import { createStyles } from "../../utils/use-styles";
+import { webPressKeys, type PressKeyProps } from "../../utils/web-press-keys";
 
 export type CheckboxSize = "sm" | "md" | "lg";
 
-export type CheckboxProps = Omit<PressableProps, "children" | "style" | "onPress"> & {
+export type CheckboxProps = Omit<PressableProps, "children" | "style" | "onPress" | "onKeyDown"> & PressKeyProps & {
   checked: boolean;
   onCheckedChange?: (next: boolean) => void;
   label?: ReactNode;
@@ -51,12 +52,13 @@ const useStyles = createStyles((t) => ({
 }));
 
 export const Checkbox = forwardRef<ComponentRef<typeof View>, CheckboxProps>(function Checkbox(
-  { checked, onCheckedChange, label, size = "md", disabled, style, ...rest },
+  { checked, onCheckedChange, label, size = "md", disabled, style, onKeyDown, ...rest },
   ref,
 ) {
   const theme = useTheme();
   const styles = useStyles();
   const px = SIZE_PX[size];
+  const toggle = () => onCheckedChange?.(!checked);
 
   // The check mark is a CSS-style rotated rectangle — keeps the component
   // SVG-free, so it has no extra deps.
@@ -73,9 +75,11 @@ export const Checkbox = forwardRef<ComponentRef<typeof View>, CheckboxProps>(fun
   return (
     <Pressable
       ref={ref}
-      onPress={() => onCheckedChange?.(!checked)}
+      onPress={toggle}
+      {...webPressKeys("checkbox", disabled, toggle, onKeyDown)}
       disabled={disabled}
       accessibilityRole="checkbox"
+      aria-checked={rest.accessibilityState?.checked ?? checked}
       accessibilityState={{ checked, disabled }}
       style={[styles.row, disabled && styles.disabled, style]}
       {...rest}

@@ -178,6 +178,7 @@ export function AccordionTrigger({ children, disabled, ...rest }: AccordionTrigg
       onPress={() => ctx.toggle(item.value)}
       disabled={disabled}
       accessibilityRole="button"
+      aria-expanded={rest.accessibilityState?.expanded ?? item.isOpen}
       accessibilityState={{ expanded: item.isOpen, disabled }}
       style={({ pressed }) => [
         styles.base,

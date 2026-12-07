@@ -17,6 +17,7 @@ import {
   type ViewStyle,
 } from "react-native";
 import { createStyles } from "../../utils/use-styles";
+import { useWebGroupTabStop, webPressKeys, type PressKeyProps } from "../../utils/web-press-keys";
 
 type TabsContextValue = {
   value: string;
@@ -111,30 +112,34 @@ export type TabsListProps = Omit<ViewProps, "children"> & {
 
 export function TabsList({ children, style, ...rest }: TabsListProps) {
   const styles = useListStyles();
+  const groupRef = useWebGroupTabStop("tab");
   return (
-    <View accessibilityRole="tablist" style={[styles.list, style]} {...rest}>
+    <View ref={groupRef} accessibilityRole="tablist" style={[styles.list, style]} {...rest}>
       {children}
     </View>
   );
 }
 
-export type TabsTriggerProps = Omit<PressableProps, "children" | "style" | "onPress"> & {
+export type TabsTriggerProps = Omit<PressableProps, "children" | "style" | "onPress" | "onKeyDown"> & PressKeyProps & {
   value: string;
   children: ReactNode;
   disabled?: boolean;
 };
 
-export function TabsTrigger({ value, children, disabled, ...rest }: TabsTriggerProps) {
+export function TabsTrigger({ value, children, disabled, onKeyDown, ...rest }: TabsTriggerProps) {
   const ctx = useTabs("TabsTrigger");
   const styles = useTriggerStyles();
   const active = ctx.value === value;
+  const select = () => ctx.setValue(value);
 
   return (
     <Pressable
       accessibilityRole="tab"
+      aria-selected={rest.accessibilityState?.selected ?? active}
       accessibilityState={{ selected: active, disabled }}
       disabled={disabled}
-      onPress={() => ctx.setValue(value)}
+      onPress={select}
+      {...webPressKeys("tab", disabled, select, onKeyDown)}
       style={[styles.base, active && styles.active, disabled && styles.disabled]}
       {...rest}
     >

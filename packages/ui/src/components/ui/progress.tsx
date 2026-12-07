@@ -41,6 +41,8 @@ export const Progress = forwardRef<ComponentRef<typeof View>, ProgressProps>(fun
 ) {
   const styles = useStyles();
   const clamped = Math.max(0, Math.min(100, value));
+  const range: ViewProps["accessibilityValue"] = rest.accessibilityValue ??
+    (indeterminate ? undefined : { now: clamped, min: 0, max: 100 });
 
   // Drives the determinate fill width as a 0..1 fraction. Animated by useEffect.
   const progress = useRef(new Animated.Value(clamped / 100)).current;
@@ -95,7 +97,11 @@ export const Progress = forwardRef<ComponentRef<typeof View>, ProgressProps>(fun
     <View
       ref={ref}
       accessibilityRole="progressbar"
-      accessibilityValue={indeterminate ? undefined : { now: clamped, min: 0, max: 100 }}
+      accessibilityValue={range}
+      aria-valuemin={range?.min}
+      aria-valuemax={range?.max}
+      aria-valuenow={range?.now}
+      aria-valuetext={range?.text}
       style={[styles.track, { height }, style]}
       {...rest}
     >
