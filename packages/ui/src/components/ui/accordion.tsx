@@ -16,6 +16,7 @@ import {
   type ViewProps,
 } from "react-native";
 import { createStyles } from "../../utils/use-styles";
+import { androidDisclosureActions } from "../../utils/disclosure-actions";
 
 // Only the legacy Android renderer needs to opt in to layout animations.
 if (Platform.OS === "android" && !("nativeFabricUIManager" in globalThis)) {
@@ -172,23 +173,31 @@ export function AccordionTrigger({ children, disabled, ...rest }: AccordionTrigg
   const styles = useTriggerStyles();
   const ctx = useAccordion("AccordionTrigger");
   const item = useItem("AccordionTrigger");
+  const expanded = rest["aria-expanded"] ?? rest.accessibilityState?.expanded ?? item.isOpen;
+  const reportedExpanded = Platform.OS === "android" && disabled ? undefined : expanded;
+  // Fabric on iOS announces the expanded state but omits the collapsed one.
+  const needsCollapsedValue = Platform.OS === "ios" && "nativeFabricUIManager" in globalThis && !expanded;
 
   return (
     <Pressable
       onPress={() => ctx.toggle(item.value)}
       disabled={disabled}
       accessibilityRole="button"
-      aria-expanded={rest.accessibilityState?.expanded ?? item.isOpen}
-      accessibilityState={{ expanded: item.isOpen, disabled }}
+      aria-expanded={reportedExpanded}
+      accessibilityState={{ expanded: reportedExpanded, disabled }}
+      accessibilityValue={needsCollapsedValue ? { text: "Collapsed" } : undefined}
       style={({ pressed }) => [
         styles.base,
         pressed && !disabled && styles.pressed,
         disabled && styles.disabled,
       ]}
       {...rest}
+      {...androidDisclosureActions(item.isOpen, disabled, () => ctx.toggle(item.value), rest)}
     >
       <Text style={styles.label}>{children}</Text>
-      <Text style={styles.chevron}>{item.isOpen ? "▴" : "▾"}</Text>
+      <Text aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.chevron}>
+        {item.isOpen ? "▴" : "▾"}
+      </Text>
     </Pressable>
   );
 }

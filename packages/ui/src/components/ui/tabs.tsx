@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import {
+  Platform,
   Pressable,
   Text,
   View,
@@ -114,7 +115,7 @@ export function TabsList({ children, style, ...rest }: TabsListProps) {
   const styles = useListStyles();
   const groupRef = useWebGroupTabStop("tab");
   return (
-    <View ref={groupRef} accessibilityRole="tablist" style={[styles.list, style]} {...rest}>
+    <View ref={groupRef} accessibilityRole={Platform.OS === "ios" ? "tabbar" : "tablist"} style={[styles.list, style]} {...rest}>
       {children}
     </View>
   );
@@ -134,7 +135,7 @@ export function TabsTrigger({ value, children, disabled, onKeyDown, ...rest }: T
 
   return (
     <Pressable
-      accessibilityRole="tab"
+      accessibilityRole={Platform.OS === "ios" ? "button" : "tab"}
       aria-selected={rest.accessibilityState?.selected ?? active}
       accessibilityState={{ selected: active, disabled }}
       disabled={disabled}

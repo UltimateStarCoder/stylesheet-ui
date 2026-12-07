@@ -1,11 +1,12 @@
 {
   "name": "utils",
   "type": "util",
-  "description": "createStyles factory + cn(...) style-array helper.",
+  "description": "Shared createStyles, cn, keyboard navigation, and accessibility action helpers.",
   "registryDependencies": ["theme"],
   "files": [
     { "from": "utils/use-styles.ts", "to": "use-styles.ts" },
     { "from": "utils/cn.ts",         "to": "cn.ts" },
-    { "from": "utils/web-press-keys.ts", "to": "web-press-keys.ts" }
+    { "from": "utils/web-press-keys.ts", "to": "web-press-keys.ts" },
+    { "from": "utils/disclosure-actions.ts", "to": "disclosure-actions.ts" }
   ]
 }

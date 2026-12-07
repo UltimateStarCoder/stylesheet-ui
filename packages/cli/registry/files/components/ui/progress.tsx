@@ -96,8 +96,10 @@ export const Progress = forwardRef<ComponentRef<typeof View>, ProgressProps>(fun
   return (
     <View
       ref={ref}
+      accessible
+      accessibilityLabel="Progress"
       accessibilityRole="progressbar"
-      accessibilityValue={range}
+      accessibilityValue={range ?? { text: "In progress" }}
       aria-valuemin={range?.min}
       aria-valuemax={range?.max}
       aria-valuenow={range?.now}

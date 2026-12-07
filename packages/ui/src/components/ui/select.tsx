@@ -9,6 +9,7 @@ import {
   type ViewStyle,
 } from "react-native";
 import { createStyles } from "../../utils/use-styles";
+import { androidDisclosureActions } from "../../utils/disclosure-actions";
 import { webPressKeys, type PressKeyProps } from "../../utils/web-press-keys";
 import { BottomSheet } from "./bottom-sheet";
 import { ListItem } from "./list-item";
@@ -93,6 +94,9 @@ export const Select = forwardRef<ComponentRef<typeof View>, SelectProps>(functio
   const isControlled = value !== undefined;
   const current = isControlled ? value : internal;
   const currentOption = options.find((o) => o.value === current);
+  const triggerLabel = rest["aria-label"] ?? rest.accessibilityLabel ?? title ?? placeholder;
+  const valueLabel = currentOption?.label ?? placeholder;
+  const expanded = Platform.OS === "android" && disabled ? undefined : rest.accessibilityState?.expanded ?? open;
   const initialOption = currentOption && !currentOption.disabled ? currentOption : options.find((o) => !o.disabled);
   // The web Modal traps focus when it opens. Move from the backdrop to the
   // current option once the sheet mounts so arrow keys work immediately.
@@ -114,11 +118,12 @@ export const Select = forwardRef<ComponentRef<typeof View>, SelectProps>(functio
         onPress={openSheet}
         {...webPressKeys("combobox", disabled, openSheet, onKeyDown)}
         disabled={disabled}
-        accessibilityRole="combobox"
-        aria-expanded={rest.accessibilityState?.expanded ?? open}
+        accessibilityRole={Platform.OS === "ios" ? "button" : "combobox"}
+        accessibilityLabel={triggerLabel}
+        aria-expanded={expanded}
         aria-haspopup={Platform.OS === "web" ? "dialog" : undefined}
-        accessibilityState={{ disabled, expanded: open }}
-        accessibilityValue={{ text: currentOption?.label ?? placeholder }}
+        accessibilityState={{ disabled, expanded }}
+        accessibilityValue={valueLabel === triggerLabel ? undefined : { text: valueLabel }}
         style={({ pressed }) => [
           styles.trigger,
           pressed && !disabled && styles.triggerPressed,
@@ -126,6 +131,7 @@ export const Select = forwardRef<ComponentRef<typeof View>, SelectProps>(functio
           style,
         ]}
         {...rest}
+        {...androidDisclosureActions(open, disabled, setOpen, rest)}
       >
         <Text
           numberOfLines={1}
@@ -133,7 +139,7 @@ export const Select = forwardRef<ComponentRef<typeof View>, SelectProps>(functio
         >
           {currentOption?.label ?? placeholder}
         </Text>
-        <Text style={styles.chevron}>▾</Text>
+        <Text aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.chevron}>▾</Text>
       </Pressable>
 
       <BottomSheet visible={open} onClose={() => setOpen(false)} scrollable>

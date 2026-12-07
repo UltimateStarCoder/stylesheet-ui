@@ -40,7 +40,7 @@ test("checkbox supports Space, Enter, and pointer input", async () => {
   await demo("checkbox");
   const id = "checkbox-accept-terms";
   await hasState(id, "checked", true);
-  await control(id).press("Space");
+  await page.getByRole("checkbox", { name: "I accept the terms", exact: true }).press("Space");
   await hasState(id, "checked", false);
   await control(id).press("Enter");
   await hasState(id, "checked", true);
@@ -110,7 +110,7 @@ test("tab selection follows keyboard navigation and matches the displayed panel"
 test("accordion buttons expose expansion as panels open and close", async () => {
   await demo("accordion");
   await hasState("accordion-trigger-shipping", "expanded", true);
-  await control("accordion-trigger-returns").press("Space");
+  await page.getByRole("button", { name: "Returns", exact: true }).press("Space");
   await hasState("accordion-trigger-shipping", "expanded", false);
   await hasState("accordion-trigger-returns", "expanded", true);
   await control("accordion-content-returns").waitFor();
@@ -120,7 +120,7 @@ test("Select exposes expansion, the chosen option, and disabled options", async 
   await demo("select");
   const id = "select-plan";
   await hasState(id, "expanded", false);
-  await control(id).press("ArrowDown");
+  await page.getByRole("combobox", { name: "Choose a plan", exact: true }).press("ArrowDown");
   await hasState(id, "expanded", true);
   await hasState("select-option-pro", "selected", true);
   await hasState("select-option-ent", "disabled", true);
@@ -139,6 +139,7 @@ test("Select exposes expansion, the chosen option, and disabled options", async 
 test("only determinate progress bars expose a numeric value", async () => {
   await demo("progress");
   const id = "progress-height-4";
+  await control(id).and(page.getByRole("progressbar", { name: "Progress", exact: true })).waitFor();
   await hasState(id, "valuemin", 0);
   await hasState(id, "valuemax", 100);
   await hasState(id, "valuenow", 40);
