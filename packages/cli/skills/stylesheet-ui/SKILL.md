@@ -14,11 +14,11 @@ Install the CLI as a project dev dependency so fresh checkouts can use this work
 
 ## Inspect components
 
-Run `npx stylesheet-ui list --json` to find components. Use `npx stylesheet-ui view select --json` with the entries you plan to add. It lists transitive registry entries and peer requirements. For Expo projects, install peers with `npx expo install <packages>` to select SDK-compatible versions.
+Know the name? Run `npx stylesheet-ui view <name> --usage` for one typechecked example, its project import, and any missing or incompatible peer declarations. Before init it uses the default alias. If it lists a local source file, check that file for project-specific changes. In Expo, install needed peers with `npx expo install <packages>`. Use `npx stylesheet-ui list` to discover names and plain `view <name>` for files and requirements.
 
 ## Add components
 
-Check the files and peers with `npx stylesheet-ui view <names>`. Preview paths in your project with `npx stylesheet-ui add <names> --dry-run`, then use `npx stylesheet-ui add <names> --yes` to copy the files. Import from the aliases in `stylesheet-ui.json` and edit the copied TypeScript and React Native `StyleSheet` files directly.
+Copy the requested components with `npx stylesheet-ui add <names> --yes`. To preview the changes first, use `npx stylesheet-ui add <names> --dry-run`. Render the component using the import from `view <name> --usage` and edit the copied TypeScript and React Native `StyleSheet` files directly.
 
 ## Update components
 

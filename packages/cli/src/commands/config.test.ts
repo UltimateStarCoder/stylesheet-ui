@@ -116,15 +116,46 @@ test("peer installation instructions recognize both Bun lockfile formats", async
 
 test("view resolves dependencies and peers before init without writing files", async (t) => {
   const cwd = await scratch(t);
-  const entries = JSON.parse(cli(cwd, "view", "select", "bottom-sheet", "--json"));
+  const details = cli(cwd, "view", "select", "bottom-sheet");
   assert.deepEqual(
-    entries.map((entry: { name: string }) => entry.name),
+    Array.from(details.matchAll(/^([\w-]+) \((?:theme|util|component)\)$/gm), ([, name]) => name),
     ["theme", "utils", "bottom-sheet", "list-item", "select"],
   );
-  assert.equal(entries[2].peerDependencies["react-native-gesture-handler"], ">=3.0.0");
-  assert.match(cli(cwd, "view", "select"), /Peer dependency: react-native-gesture-handler@>=3\.0\.0/);
-  assert.throws(() => cli(cwd, "view", "unknown-entry", "--json"), /Unknown registry entry/);
+  assert.match(details, /Peer dependency: react-native-gesture-handler@>=3\.0\.0/);
+  assert.throws(() => cli(cwd, "view", "unknown-entry", "--usage"), /Unknown registry entry/);
+  const usage = cli(cwd, "view", "select", "--usage");
+  assert.match(usage, /from "@\/components\/ui\/select"/);
+  assert.match(usage, /react-native-gesture-handler@>=3\.0\.0/);
   assert.deepEqual(await fs.readdir(cwd), []);
+});
+
+test("usage prints only requested examples with configured aliases and outstanding peers", async (t) => {
+  const cwd = await scratch(t);
+  const config = {
+    paths: { components: "src/widgets", theme: "src/tokens", utils: "src/helpers" },
+    aliases: { components: "$widgets", theme: "$theme", utils: "$utils" },
+    preset: "blue",
+  };
+  const dependencies = {
+    expo: "*",
+    "react-native-gesture-handler": "~2.30.0",
+    "react-native-safe-area-context": "^5.0.0",
+  };
+  await fs.writeJson(path.join(cwd, "stylesheet-ui.json"), config);
+  await fs.writeJson(path.join(cwd, "package.json"), { dependencies });
+  const source = path.join(cwd, config.paths.components, "select.tsx");
+  await fs.outputFile(source, "// custom component");
+  const usage = cli(cwd, "view", "select", "theme", "select", "--usage");
+  assert.equal(usage.match(/^```tsx$/gm)?.length, 2);
+  assert.match(usage, /from "\$widgets\/select"/);
+  assert.match(usage, /from "\$theme"/);
+  assert.match(usage, /src[/\\]widgets[/\\]select\.tsx/);
+  const warnings = usage.slice(usage.lastIndexOf("```") + 3);
+  assert.match(warnings, /react-native-gesture-handler@>=3\.0\.0.*project declares ~2\.30\.0/);
+  assert.match(warnings, /npx expo install .*react-native-worklets/);
+  assert.doesNotMatch(warnings, /react-native-safe-area-context/);
+  assert.equal(await fs.readFile(source, "utf8"), "// custom component");
+  assert.deepEqual((await fs.readdir(cwd)).sort(), ["package.json", "src", "stylesheet-ui.json"]);
 });
 
 test("safe updates use the installed bytes and preserve modified and untracked copies", async (t) => {

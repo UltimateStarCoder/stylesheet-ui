@@ -1,6 +1,5 @@
 import path from "node:path";
-import fs from "fs-extra";
-import semver from "semver";
+import { warnPeerDependencies } from "../utils/peers";
 import { logger } from "../utils/logger";
 import { copyFileSafely, type CopyResult } from "../utils/fs";
 import { readInstallState, withProjectLock } from "../utils/install-state";
@@ -151,71 +150,4 @@ function isAddResult(r: CopyResult): boolean {
 
 function plural(n: number): string {
   return n === 1 ? "" : "s";
-}
-
-// Check declared ranges when both are semver; consumers can also use local
-// packages, workspace protocols, and other non-semver dependency specifiers.
-export async function warnPeerDependencies(plan: RegistryEntry[], cwd: string): Promise<void> {
-  const pkgPath = path.join(cwd, "package.json");
-  if (!(await fs.pathExists(pkgPath))) return;
-
-  let pkg: Record<string, unknown>;
-  try {
-    pkg = await fs.readJson(pkgPath);
-  } catch {
-    return;
-  }
-
-  const installed: Record<string, string> = {
-    ...((pkg.dependencies as Record<string, string>) ?? {}),
-    ...((pkg.devDependencies as Record<string, string>) ?? {}),
-    ...((pkg.peerDependencies as Record<string, string>) ?? {}),
-  };
-
-  const required = new Map<string, { range: string; neededBy: string[] }>();
-  for (const entry of plan) {
-    const peers = entry.peerDependencies;
-    if (!peers) continue;
-    for (const [name, range] of Object.entries(peers)) {
-      const declared = installed[name];
-      if (declared && (!semver.validRange(declared) || semver.intersects(declared, range))) continue;
-      const slot = required.get(name);
-      if (slot) slot.neededBy.push(entry.name);
-      else required.set(name, { range, neededBy: [entry.name] });
-    }
-  }
-
-  if (required.size === 0) return;
-
-  logger.warn("Peer dependencies to install or update:");
-  for (const [name, { range, neededBy }] of required) {
-    const declared = installed[name] ? `, project declares ${installed[name]}` : "";
-    logger.dim(`  ${name}@${range}  (needed by ${neededBy.join(", ")}${declared})`);
-  }
-
-  const command = installCommand(Array.from(required.keys()), installed, cwd);
-  logger.info("");
-  logger.info("  Install with:");
-  logger.info("    " + command);
-  logger.info("");
-}
-
-// Picks the right install command for the consumer's project. Expo projects
-// need `npx expo install` so versions stay pinned to the SDK; otherwise we
-// honor the lockfile (pnpm/yarn/npm/bun) so the user's existing flow keeps
-// working.
-function installCommand(
-  packages: string[],
-  installed: Record<string, string>,
-  cwd: string,
-): string {
-  const args = packages.join(" ");
-  if (installed["expo"]) return `npx expo install ${args}`;
-
-  if (fs.pathExistsSync(path.join(cwd, "pnpm-lock.yaml"))) return `pnpm add ${args}`;
-  if (fs.pathExistsSync(path.join(cwd, "yarn.lock"))) return `yarn add ${args}`;
-  if (fs.pathExistsSync(path.join(cwd, "bun.lock")) || fs.pathExistsSync(path.join(cwd, "bun.lockb"))) {
-    return `bun add ${args}`;
-  }
-  return `npm install ${args}`;
 }

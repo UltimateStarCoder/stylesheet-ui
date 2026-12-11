@@ -11,6 +11,10 @@ export function getRegistryFilesRoot(): string {
   return FILES_ROOT;
 }
 
+export function readUsageExample(entry: RegistryEntry): Promise<string> {
+  return fs.readFile(path.resolve(REGISTRY_ROOT, "..", "examples", `${entry.name}.tsx`), "utf8");
+}
+
 export function parsePreset(value: string): ThemePreset {
   const preset = THEME_PRESETS.find((name) => name === value);
   if (!preset) {

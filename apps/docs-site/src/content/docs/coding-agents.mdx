@@ -16,9 +16,11 @@ Commit `package.json` and `package-lock.json` and run `npm ci` in a fresh checko
 
 When you upgrade the CLI dependency, the same entries lead the agent to the new version's guidance. To read one section yourself, use a command's help or a topic such as `npx stylesheet-ui skill update`.
 
+When a request names a component, look it up directly. For example, `npx stylesheet-ui view select --usage` prints a typechecked Select example using your configured import alias and reports missing or incompatible peer declarations. Before `init`, the import uses the default alias. Use `npx stylesheet-ui list` when you need to find a name.
+
 ## Try it on an existing screen
 
-Ask the agent to build the [settings screen](/recipes/settings-screen/) with your current theme and paths. The agent can inspect dependencies with `npx stylesheet-ui view settings-row switch --json` and preview the install with `npx stylesheet-ui add settings-row switch --dry-run`.
+Ask the agent to build the [settings screen](/recipes/settings-screen/) with your current theme and paths. The recipe shows how to compose the screen. To preview its install in your project, use `npx stylesheet-ui add screen section settings-row switch button --dry-run`.
 
 When updating copied components, commit `stylesheet-ui.lock.json` and review `npx stylesheet-ui update --diff`. Running `npx stylesheet-ui update --yes` refreshes tracked, unmodified files and keeps local edits.
 

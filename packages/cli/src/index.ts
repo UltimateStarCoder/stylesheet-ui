@@ -74,11 +74,10 @@ async function main() {
     .alias("ls")
     .description("List every component available in the registry.")
     .addHelpText("after", () => `\n${readBundledSkill("view")}`)
-    .option("--json", "output as JSON (machine-readable, for tooling and agents)", false)
-    .action(async (opts) => {
+    .action(async () => {
       try {
         const { listCommand } = await import("./commands/list");
-        await listCommand(opts);
+        await listCommand();
       } catch (err) {
         logger.error((err as Error).message);
         process.exit(1);
@@ -90,7 +89,7 @@ async function main() {
     .description("Show registry files, dependencies, and peer requirements in install order.")
     .addHelpText("after", () => `\n${readBundledSkill("view")}`)
     .argument("<components...>", "registry names (e.g. select bottom-sheet)")
-    .option("--json", "output as JSON (machine-readable, for tooling and agents)", false)
+    .option("--usage", "show a usage example for each requested entry and any unmet peer requirements", false)
     .action(async (components: string[], opts) => {
       try {
         const { viewCommand } = await import("./commands/view");

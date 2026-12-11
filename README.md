@@ -25,14 +25,13 @@ Plus theme tokens (colors light + dark, spacing, radius, typography, shadows) an
 
 Run `npx stylesheet-ui list` to see them in your terminal.
 
-## Inspect components before installing
+## See how to use a component
 
 ```sh
-npx stylesheet-ui list --json
-npx stylesheet-ui view select --json
+npx stylesheet-ui view select --usage
 ```
 
-`view` reports the bundled files and peer requirements for each entry in dependency order. It works before `init`. In an initialized project, use `add --dry-run` to preview a change.
+Get a typechecked Select example with your project's import alias and see which required peer packages are missing or declared with incompatible versions. Before `init`, the example uses the default import path. Use plain `view select` for the file and dependency list, or `add select --dry-run` to preview an install in your project.
 
 ## Built-in guidance for coding agents
 

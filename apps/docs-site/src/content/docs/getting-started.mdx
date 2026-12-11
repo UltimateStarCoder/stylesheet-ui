@@ -106,9 +106,12 @@ npx stylesheet-ui add <name…>      # add component(s)
 npx stylesheet-ui update [name…]   # refresh installed components (alias: up)
 npx stylesheet-ui list             # show every component (alias: ls)
 npx stylesheet-ui view select      # inspect files and peer requirements
+npx stylesheet-ui view select --usage  # get the import, example, and project peer check
 ```
 
-Use `list --json` to read the catalog in a script. `view select --json` includes Select and its dependencies in install order and works before `init`. In an initialized project, `add select --dry-run` previews the files for that project.
+If you already know the name, `view select --usage` gives you a typechecked example with your configured import alias. It checks the peer ranges for Select and its dependencies against your app's `package.json` and reports missing or incompatible declarations. Before `init`, the example uses the default alias. In an initialized project, `add select --dry-run` previews the install.
+
+If you used the previous JSON flags, switch to `list` for discovery and `view <name>` for file and dependency details. Keep scripts that consume JSON pinned to their previous CLI version until you update them.
 
 Flags on `add` and `update`:
 

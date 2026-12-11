@@ -62,7 +62,7 @@ Component source lands at `src/components/ui/<name>.tsx` and is yours to edit. I
 
 ## What's included
 
-Run `npx stylesheet-ui list` to see every entry in your terminal. Pass `--json` for machine-readable output (handy for tooling and AI agents).
+Run `npx stylesheet-ui list` to browse the catalog. If you already know the component name, go straight to `npx stylesheet-ui view select --usage`, substituting the name you need.
 
 **Layout:** Screen, Stack, Section, Divider.
 
@@ -187,12 +187,15 @@ function ThemeToggle() {
 npx stylesheet-ui init                  # set up stylesheet-ui.json + foundation
 npx stylesheet-ui list                  # show every component (alias: ls)
 npx stylesheet-ui view select           # show files and requirements before installing
+npx stylesheet-ui view select --usage   # show a typechecked example and check declared peers
 npx stylesheet-ui add button            # add one or more components
 npx stylesheet-ui update                # refresh every installed component (alias: up)
 npx stylesheet-ui update button input   # refresh only the named components
 ```
 
-`list --json` returns the catalog. `view --json` returns the requested entries and their dependencies in install order, including each entry’s peer package ranges. Both work before `init` and leave your files untouched. The docs are available in Markdown for editors and coding agents. [Markdown documentation index](https://stylesheet-ui.dev/llms.txt)
+`view select --usage` prints a typechecked example using your project's component alias and reports peer packages that are missing from your app's `package.json` or declared with incompatible versions. Before `init`, it uses the default alias. Editors and agents can also read the component docs as Markdown. [Markdown documentation index](https://stylesheet-ui.dev/llms.txt)
+
+**Migrating from JSON output.** The CLI removed the `--json` flag on `list` and `view`. Use `list` to browse, plain `view <name>` for registry details, or `view <name> --usage` for an example. Scripts that parse the previous JSON output need to keep their previous CLI version pinned until updated.
 
 ### Built-in guidance for coding agents
 

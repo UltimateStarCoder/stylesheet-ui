@@ -1,9 +1,31 @@
-import { resolveRegistryEntries } from "../registry";
+import path from "node:path";
+import fs from "fs-extra";
+import { readUsageExample, resolveRegistryEntries } from "../registry";
+import { DEFAULT_CONFIG, destinationRoot, getConfigPath, readConfig } from "../utils/paths";
+import { warnPeerDependencies } from "../utils/peers";
+import { rewriteExampleImports } from "../utils/rewrite";
 
-export async function viewCommand(names: string[], opts: { json?: boolean }): Promise<void> {
+export async function viewCommand(names: string[], opts: { usage?: boolean } = {}): Promise<void> {
   const entries = await resolveRegistryEntries(names);
-  if (opts.json) {
-    console.log(JSON.stringify(entries, null, 2));
+  if (opts.usage) {
+    const cwd = process.cwd();
+    const initialized = await fs.pathExists(getConfigPath(cwd));
+    const config = initialized ? await readConfig(cwd) : DEFAULT_CONFIG;
+    const byName = new Map(entries.map((entry) => [entry.name, entry]));
+    const sections: string[] = [];
+    for (const name of new Set(names)) {
+      const entry = byName.get(name)!;
+      const example = rewriteExampleImports(await readUsageExample(entry), config.aliases);
+      const lines = [name, "```tsx", example.trimEnd(), "```"];
+      if (initialized) {
+        const root = destinationRoot(config, entry.type, cwd);
+        const source = entry.files.length === 1 ? path.join(root, entry.files[0].to) : root;
+        if (await fs.pathExists(source)) lines.push(`Local source: ${path.relative(cwd, source)}`);
+      }
+      sections.push(lines.join("\n"));
+    }
+    console.log(sections.join("\n\n"));
+    await warnPeerDependencies(entries, cwd, "usage");
     return;
   }
 

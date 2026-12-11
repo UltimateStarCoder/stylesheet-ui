@@ -14,7 +14,7 @@ export const GET: APIRoute = async ({ site, url }) => {
     "",
     "> Copy-paste React Native components with plain StyleSheet, theme tokens, and dark mode. The CLI copies editable TypeScript into your Expo project.",
     "",
-    "Run `npx stylesheet-ui skill` to read the workflow bundled with your CLI version. Run `npx stylesheet-ui list --json` to discover registry entries or `npx stylesheet-ui view select --json` to see a component's files, dependencies, and peer requirements before installing.",
+    "For a known component, run `npx stylesheet-ui view select --usage` with its name for the configured import, a typechecked example, and missing or incompatible peer declarations. Before init, the example uses the default import path. Use `npx stylesheet-ui list` to find a name and `npx stylesheet-ui skill` for the installed CLI's workflow.",
     "",
     "## Guides",
     "",

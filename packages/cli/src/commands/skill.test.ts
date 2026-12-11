@@ -36,8 +36,10 @@ test("bundled skill is available from root help and as plain Markdown without in
   }
   assert.ok(run("list", "--help").includes(run("skill", "view")));
   assert.throws(() => run("skill", "unknown-topic"), /Allowed choices are init, view, add, update/);
-  assert.ok(Array.isArray(JSON.parse(run("list", "--json"))));
-  assert.ok(Array.isArray(JSON.parse(run("view", "select", "--json"))));
+  assert.match(run("list"), /Components/);
+  assert.match(run("view", "select", "--usage"), /onValueChange/);
+  assert.throws(() => run("list", "--json"), /unknown option '--json'/);
+  assert.throws(() => run("view", "select", "--json"), /unknown option '--json'/);
   assert.deepEqual(await readdir(cwd), []);
 });
 

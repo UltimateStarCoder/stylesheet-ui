@@ -28,3 +28,11 @@ export function rewriteImports(
 export function shouldRewrite(filename: string): boolean {
   return /\.(ts|tsx|js|jsx|mjs|cjs)$/.test(filename);
 }
+
+export function rewriteExampleImports(example: string, aliases: StylesheetUiConfig["aliases"]): string {
+  const roots = { "components/ui": aliases.components, theme: aliases.theme, utils: aliases.utils };
+  return example.replace(
+    /(\bfrom\s+["'])@\/(components\/ui|theme|utils)(?=\/|["'])/g,
+    (_, prefix: string, root: keyof typeof roots) => prefix + roots[root],
+  );
+}
